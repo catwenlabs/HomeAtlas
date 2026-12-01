@@ -128,22 +128,28 @@ async def test_same_currency_transfer_defers_fee_until_confirmation(
 
     confirmed = await _confirm_transfer(db_client, household_headers, transfer["id"])
     assert confirmed["status"] == "confirmed"
+    assert confirmed["journal_entry_id"] is not None
     assert (await _balances(db_client, household_headers, source["id"]))["CNY"] == Decimal("695")
     assert (await _balances(db_client, household_headers, target["id"]))["CNY"] == Decimal("300")
 
-    fee_rows = [
+    # Fees live as ledger entry lines rather than derived transaction rows.
+    assert not [
         item
         for item in await _transactions(db_client, household_headers, source["id"])
         if item["transfer_id"] == transfer["id"]
     ]
-    assert len(fee_rows) == 1
-    fee_row = fee_rows[0]
-    assert fee_row["transaction_type"] == "expense"
-    assert fee_row["source"] == "system"
-    assert fee_row["status"] == "confirmed"
-    assert fee_row["category_id"] == fee_category["id"]
-    assert Decimal(fee_row["amount"]) == Decimal("5")
-    assert Decimal(fee_row["base_amount"]) == Decimal("5")
+    entry = await db_client.get(
+        f"/api/v1/ledger/entries/{confirmed['journal_entry_id']}", headers=household_headers
+    )
+    assert entry.status_code == 200
+    fee_lines = [
+        line
+        for line in entry.json()["data"]["lines"]
+        if line["ledger_account_name"] == fee_category["name"]
+    ]
+    assert len(fee_lines) == 1
+    assert Decimal(fee_lines[0]["debit_amount"]) == Decimal("5")
+    assert Decimal(fee_lines[0]["base_debit"]) == Decimal("5")
 
     summary = await _statistics(
         db_client,
@@ -204,13 +210,17 @@ async def test_cross_currency_transfer_keeps_recorded_rate(
 
     assert (await _balances(db_client, household_headers, cny["id"]))["CNY"] == Decimal("8990")
     assert (await _balances(db_client, household_headers, usd["id"]))["USD"] == Decimal("140")
-    fee_row = next(
-        item
-        for item in await _transactions(db_client, household_headers, cny["id"])
-        if item["transfer_id"] == transfer["id"]
+    entry = await db_client.get(
+        f"/api/v1/ledger/entries/{transfer['journal_entry_id']}", headers=household_headers
     )
-    assert Decimal(fee_row["amount"]) == Decimal("10")
-    assert Decimal(fee_row["base_amount"]) == Decimal("10")
+    assert entry.status_code == 200
+    fee_line = next(
+        line
+        for line in entry.json()["data"]["lines"]
+        if line["ledger_account_name"] == "金融手续费"
+    )
+    assert Decimal(fee_line["debit_amount"]) == Decimal("10")
+    assert Decimal(fee_line["base_debit"]) == Decimal("10")
 
     summary = await _statistics(
         db_client,
@@ -418,16 +428,24 @@ async def test_reversal_undoes_principal_and_fee(
         "CNY", Decimal("0")
     ) == Decimal("0")
 
-    source_rows = await _transactions(db_client, household_headers, source["id"])
-    original_fee = next(item for item in source_rows if item["transfer_id"] == transfer["id"])
-    fee_reversal = next(item for item in source_rows if item["transfer_id"] == reversal["id"])
-    assert original_fee["status"] == "reversed"
-    assert original_fee["transaction_type"] == "expense"
-    assert fee_reversal["status"] == "confirmed"
-    assert fee_reversal["transaction_type"] == "income"
-    assert fee_reversal["source"] == "system"
-    assert fee_reversal["reverses_transaction_id"] == original_fee["id"]
-    assert Decimal(fee_reversal["base_amount"]) == Decimal("5")
+    orig_entry = await db_client.get(
+        f"/api/v1/ledger/entries/{original.json()['data']['journal_entry_id']}",
+        headers=household_headers,
+    )
+    rev_entry = await db_client.get(
+        f"/api/v1/ledger/entries/{reversal['journal_entry_id']}",
+        headers=household_headers,
+    )
+    assert orig_entry.status_code == 200
+    assert orig_entry.json()["data"]["status"] == "reversed"
+    assert rev_entry.status_code == 200
+    assert rev_entry.json()["data"]["reverses_entry_id"] == orig_entry.json()["data"]["id"]
+    fee_rev_line = next(
+        line
+        for line in rev_entry.json()["data"]["lines"]
+        if line["ledger_account_name"] == "金融手续费"
+    )
+    assert Decimal(fee_rev_line["base_credit"]) == Decimal("5")
 
     summary = await _statistics(
         db_client,
@@ -740,13 +758,17 @@ async def test_fee_exchange_rate_required_for_third_currency_fee(
     assert balances["USD"] == Decimal("90")
     assert balances["JPY"] == Decimal("9")
 
-    fee_row = next(
-        item
-        for item in await _transactions(db_client, household_headers, usd["id"])
-        if item["transfer_id"] == transfer["id"]
+    entry = await db_client.get(
+        f"/api/v1/ledger/entries/{transfer['journal_entry_id']}", headers=household_headers
     )
-    assert Decimal(fee_row["amount"]) == Decimal("1")
-    assert Decimal(fee_row["base_amount"]) == Decimal("0.048")
+    assert entry.status_code == 200
+    fee_line = next(
+        line
+        for line in entry.json()["data"]["lines"]
+        if line["ledger_account_name"] == "金融手续费"
+    )
+    assert Decimal(fee_line["debit_amount"]) == Decimal("1")
+    assert Decimal(fee_line["base_debit"]) == Decimal("0.048")
 
 
 async def test_transfer_list_filters_and_pagination(

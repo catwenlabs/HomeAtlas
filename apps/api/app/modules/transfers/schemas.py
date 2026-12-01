@@ -79,5 +79,6 @@ class TransferRead(BaseModel):
     description: str | None
     status: str
     reverses_transfer_id: UUID | None
+    journal_entry_id: UUID | None = None
     created_at: datetime
     updated_at: datetime

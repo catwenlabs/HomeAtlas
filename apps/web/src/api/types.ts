@@ -122,6 +122,7 @@ export interface Transaction {
   status: "draft" | "confirmed" | "reversed";
   reverses_transaction_id: string | null;
   transfer_id: string | null;
+  journal_entry_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -144,6 +145,7 @@ export interface Transfer {
   description: string | null;
   status: "draft" | "confirmed" | "reversed";
   reverses_transfer_id: string | null;
+  journal_entry_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -495,12 +497,16 @@ export interface Loan {
   institution: string | null;
   principal: string;
   currency: string;
+  base_amount?: string | null;
+  base_currency?: string | null;
+  exchange_rate?: string | null;
   annual_rate: string;
   start_date: string;
   end_date: string | null;
   due_day: number | null;
   repayment_type: "monthly_interest" | "one_time";
   linked_account_id: string | null;
+  ledger_account_id?: string | null;
   remaining_principal: string;
   status: "active" | "settled";
   settled_date: string | null;
@@ -508,6 +514,121 @@ export interface Loan {
   created_at: string;
   updated_at: string;
   daily_interest: string | null;
+}
+
+export interface LoanRepayment {
+  id: string;
+  household_id: string;
+  loan_id: string;
+  from_account_id: string;
+  currency: string;
+  principal_amount: string;
+  interest_amount: string;
+  total_amount: string;
+  base_currency: string;
+  exchange_rate: string;
+  base_principal: string;
+  base_interest: string;
+  base_total: string;
+  payment_date: string;
+  description: string | null;
+  status: "posted" | "reversed";
+  journal_entry_id: string;
+  reversal_entry_id: string | null;
+  reversed_at: string | null;
+  created_at: string;
+}
+
+export interface LedgerAccount {
+  id: string;
+  household_id: string;
+  code: string;
+  name: string;
+  account_class: "asset" | "liability" | "equity" | "income" | "expense";
+  normal_balance: "debit" | "credit";
+  parent_id: string | null;
+  system_role: string | null;
+  is_system: boolean;
+  is_active: boolean;
+  base_balance: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JournalEntryLine {
+  id: string;
+  line_no: number;
+  ledger_account_id: string;
+  ledger_account_code: string;
+  ledger_account_name: string;
+  account_class: string;
+  currency: string;
+  debit_amount: string;
+  credit_amount: string;
+  exchange_rate: string;
+  base_debit: string;
+  base_credit: string;
+  memo: string | null;
+}
+
+export interface JournalEntry {
+  id: string;
+  household_id: string;
+  entry_no: string;
+  entry_date: string;
+  status: "posted" | "reversed";
+  source_type: string;
+  source_id: string | null;
+  reverses_entry_id: string | null;
+  base_currency: string;
+  description: string | null;
+  posted_at: string;
+  created_at: string;
+  lines: JournalEntryLine[];
+}
+
+export interface TrialBalanceItem {
+  ledger_account_id: string;
+  code: string;
+  name: string;
+  account_class: string;
+  normal_balance: string;
+  total_base_debit: string;
+  total_base_credit: string;
+  normal_side_balance: string;
+}
+
+export interface TrialBalance {
+  base_currency: string;
+  as_of: string | null;
+  total_debit: string;
+  total_credit: string;
+  is_balanced: boolean;
+  items: TrialBalanceItem[];
+}
+
+export interface BalanceSheetItem {
+  ledger_account_id: string;
+  code: string;
+  name: string;
+  account_class: string;
+  balance: string;
+  currency_balances: { currency: string; amount: string }[];
+}
+
+export interface BalanceSheet {
+  base_currency: string;
+  as_of: string;
+  total_assets: string;
+  total_liabilities: string;
+  total_equity: string;
+  net_income: string;
+  total_liabilities_and_equity: string;
+  is_balanced: boolean;
+  assets: BalanceSheetItem[];
+  liabilities: BalanceSheetItem[];
+  equity: BalanceSheetItem[];
+  classification_note: string;
 }
 
 export interface ExchangeRate {

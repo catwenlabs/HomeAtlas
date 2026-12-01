@@ -40,6 +40,9 @@ class Category(Base):
     icon: Mapped[str | None] = mapped_column(String(50))
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     is_active: Mapped[bool] = mapped_column(nullable=False, default=True, server_default="true")
+    ledger_account_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("ledger.ledger_accounts.id"), unique=True, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

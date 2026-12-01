@@ -1,6 +1,6 @@
 """Accounts, opening balances, live balances, snapshots, and deletion rules."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -10,7 +10,6 @@ from sqlalchemy import select
 
 from app.modules.accounts.models import AccountBalance
 from app.modules.audit.models import AuditLog
-from app.modules.transactions.models import Transaction
 from app.modules.transfers.models import Transfer
 
 
@@ -232,76 +231,48 @@ async def test_balances_include_transfers_snapshots_and_exclude_drafts(
 ):
     account = await _create_account(db_client, household_headers)
     account_id = UUID(account["id"])
-    household_id = UUID(household["id"])
+
+    op = await db_client.put(
+        f"/api/v1/accounts/{account['id']}/opening-balance",
+        headers=household_headers,
+        json={"amount": "100", "transaction_date": "2026-01-01T00:00:00+00:00"},
+    )
+    assert op.status_code == 200, op.text
+
+    draft = await db_client.post(
+        "/api/v1/transactions",
+        headers=household_headers,
+        json={
+            "account_id": account["id"],
+            "transaction_type": "expense",
+            "amount": "999",
+            "currency": "CNY",
+            "transaction_date": "2026-01-01T00:00:00+00:00",
+            "status": "draft",
+        },
+    )
+    assert draft.status_code == 201, draft.text
+
+    tr = await db_client.post(
+        "/api/v1/transfers",
+        headers=household_headers,
+        json={
+            "from_account_id": account["id"],
+            "to_account_id": account["id"],
+            "from_amount": "40",
+            "from_currency": "CNY",
+            "to_amount": "5",
+            "to_currency": "USD",
+            "exchange_rate": "0.125",
+            "fee": "2",
+            "fee_currency": "CNY",
+            "transfer_date": "2026-01-02T00:00:00+00:00",
+            "status": "confirmed",
+        },
+    )
+    assert tr.status_code == 201, tr.text
 
     async with db_app.state.db_session_factory() as session:
-        session.add(
-            Transaction(
-                household_id=household_id,
-                account_id=account_id,
-                transaction_type="opening_balance",
-                amount=Decimal("100"),
-                currency="CNY",
-                base_amount=Decimal("100"),
-                base_currency="CNY",
-                exchange_rate=Decimal("1"),
-                exchange_rate_date=date(2026, 1, 1),
-                transaction_date=datetime(2026, 1, 1, tzinfo=UTC),
-                source="manual",
-                status="confirmed",
-            )
-        )
-        session.add(
-            Transaction(
-                household_id=household_id,
-                account_id=account_id,
-                transaction_type="expense",
-                amount=Decimal("999"),
-                currency="CNY",
-                base_amount=Decimal("999"),
-                base_currency="CNY",
-                exchange_rate=Decimal("1"),
-                exchange_rate_date=date(2026, 1, 1),
-                transaction_date=datetime(2026, 1, 1, tzinfo=UTC),
-                source="manual",
-                status="draft",
-            )
-        )
-        transfer = Transfer(
-            household_id=household_id,
-            from_account_id=account_id,
-            to_account_id=account_id,
-            from_amount=Decimal("40"),
-            from_currency="CNY",
-            to_amount=Decimal("5"),
-            to_currency="USD",
-            exchange_rate=Decimal("0.125"),
-            base_amount=Decimal("40"),
-            base_currency="CNY",
-            fee=Decimal("2"),
-            fee_currency="CNY",
-            transfer_date=datetime(2026, 1, 2, tzinfo=UTC),
-            status="confirmed",
-        )
-        session.add(transfer)
-        await session.flush()
-        session.add(
-            Transaction(
-                household_id=household_id,
-                account_id=account_id,
-                transaction_type="expense",
-                amount=Decimal("2"),
-                currency="CNY",
-                base_amount=Decimal("2"),
-                base_currency="CNY",
-                exchange_rate=Decimal("1"),
-                exchange_rate_date=date(2026, 1, 2),
-                transaction_date=datetime(2026, 1, 2, tzinfo=UTC),
-                source="system",
-                status="confirmed",
-                transfer_id=transfer.id,
-            )
-        )
         session.add(
             AccountBalance(
                 account_id=account_id,

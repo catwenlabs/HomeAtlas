@@ -48,13 +48,22 @@ async def test_loan_crud_and_defaults(db_client: AsyncClient, household_headers:
     fetched = await db_client.get(f"/api/v1/loans/{loan['id']}", headers=household_headers)
     assert fetched.json()["data"]["name"] == "房贷"
 
-    updated = await db_client.put(
+    blocked_edit = await db_client.put(
         f"/api/v1/loans/{loan['id']}",
         headers=household_headers,
         json={"remaining_principal": "900000", "due_day": 1},
     )
+    assert blocked_edit.status_code == 409
+    assert blocked_edit.json()["error_code"] == "LOAN_NOT_EDITABLE"
+
+    updated = await db_client.put(
+        f"/api/v1/loans/{loan['id']}",
+        headers=household_headers,
+        json={"due_day": 1},
+    )
     assert updated.status_code == 200, updated.text
-    assert updated.json()["data"]["remaining_principal"] == "900000.00000000"
+    assert updated.json()["data"]["due_day"] == 1
+    assert updated.json()["data"]["remaining_principal"] == "1000000.00000000"
 
 
 async def test_loan_registration_with_reduced_principal(

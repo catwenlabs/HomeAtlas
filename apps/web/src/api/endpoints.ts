@@ -3,6 +3,7 @@ import type {
   Account,
   AccountBalances,
   AssetsSummary,
+  BalanceSheet,
   Category,
   CategoryStatistics,
   Currency,
@@ -11,6 +12,8 @@ import type {
   Holding,
   HoldingsSummary,
   HouseholdHoldingsSummary,
+  JournalEntry,
+  LedgerAccount,
   PositionsSummary,
   Trade,
   TradesSummary,
@@ -18,6 +21,7 @@ import type {
   Investment,
   InvestmentTag,
   Loan,
+  LoanRepayment,
   NetWorthSnapshot,
   Quote,
   RefreshValueResult,
@@ -34,6 +38,7 @@ import type {
   SetupStatus,
   Transaction,
   Transfer,
+  TrialBalance,
   User,
 } from "./types";
 
@@ -398,6 +403,40 @@ export const loansApi = {
   remove: (id: string) => remove(`/loans/${id}`),
   settle: (id: string, settled_date: string) =>
     post<Loan>(`/loans/${id}/settle`, { settled_date }),
+  repayments: (id: string, params?: { page?: number; page_size?: number }) =>
+    get<Page<LoanRepayment>>(`/loans/${id}/repayments`, { page_size: 50, ...params }),
+  repay: (id: string, payload: LoanRepaymentInput) =>
+    post<LoanRepayment>(`/loans/${id}/repayments`, payload),
+  reverseRepayment: (
+    id: string,
+    repaymentId: string,
+    payload?: { occurred_at?: string; reason?: string | null },
+  ) => post<LoanRepayment>(`/loans/${id}/repayments/${repaymentId}/reverse`, payload ?? {}),
+};
+
+export const ledgerApi = {
+  accounts: (params?: {
+    account_class?: string;
+    is_active?: boolean;
+    page?: number;
+    page_size?: number;
+  }) => get<Page<LedgerAccount>>("/ledger/accounts", { page_size: 200, ...params }),
+  entries: (params?: {
+    page?: number;
+    page_size?: number;
+    source_type?: string;
+    ledger_account_id?: string;
+    date_from?: string;
+    date_to?: string;
+  }) => get<Page<JournalEntry>>("/ledger/entries", { page_size: 20, ...params }),
+  entry: (id: string) => get<JournalEntry>(`/ledger/entries/${id}`),
+  trialBalance: (asOf?: string) =>
+    get<TrialBalance>("/ledger/trial-balance", asOf ? { as_of: asOf } : undefined),
+};
+
+export const reportsApi = {
+  balanceSheet: (asOf?: string) =>
+    get<BalanceSheet>("/reports/balance-sheet", asOf ? { as_of: asOf } : undefined),
 };
 
 export const exchangeRatesApi = {
@@ -470,6 +509,17 @@ export interface LoanInput {
   due_day?: number | null;
   repayment_type: Loan["repayment_type"];
   linked_account_id?: string | null;
+  disburse_to_account_id?: string | null;
+  exchange_rate?: string;
   remaining_principal?: string;
   remark?: string | null;
+}
+
+export interface LoanRepaymentInput {
+  from_account_id: string;
+  principal_amount: string;
+  interest_amount: string;
+  payment_date?: string;
+  exchange_rate?: string;
+  description?: string | null;
 }

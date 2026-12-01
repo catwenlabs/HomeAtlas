@@ -59,6 +59,9 @@ class Account(Base):
     annual_rate: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))
     liquidity: Mapped[str | None] = mapped_column(String(10))
     credit_limit: Mapped[Decimal | None] = mapped_column(Numeric(24, 8))
+    ledger_account_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("ledger.ledger_accounts.id"), unique=True, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

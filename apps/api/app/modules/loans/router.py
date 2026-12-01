@@ -1,9 +1,10 @@
-"""Loan endpoints (asset-design section 6.4)."""
+"""Loan endpoints (asset-design section 6.4; double-entry Phase 4)."""
 
 import uuid
+from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db
@@ -11,18 +12,33 @@ from app.core.pagination import PaginationDep, page_payload
 from app.core.responses import success_response
 from app.modules.households.dependencies import CurrentHousehold
 from app.modules.loans import service
-from app.modules.loans.models import Loan
-from app.modules.loans.schemas import LoanCreate, LoanRead, LoanSettle, LoanUpdate
+from app.modules.loans.models import Loan, LoanRepayment
+from app.modules.loans.schemas import (
+    LoanCreate,
+    LoanRead,
+    LoanRepaymentCreate,
+    LoanRepaymentRead,
+    LoanRepaymentReverse,
+    LoanSettle,
+    LoanUpdate,
+)
 
 router = APIRouter(prefix="/loans", tags=["loans"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_db)]
 
 
-def _loan(loan: Loan) -> dict[str, Any]:
-    data = LoanRead.model_validate(loan).model_dump(mode="json")
-    data["daily_interest"] = str(service.daily_interest(loan))
+def _loan(loan: Loan, *, remaining_principal: Decimal | None = None) -> dict[str, Any]:
+    read = LoanRead.model_validate(loan)
+    rem = remaining_principal if remaining_principal is not None else loan.remaining_principal
+    read.remaining_principal = rem
+    data = read.model_dump(mode="json")
+    data["daily_interest"] = str(service.daily_interest(loan, remaining_principal=rem))
     return data
+
+
+def _repayment(repayment: LoanRepayment) -> dict[str, Any]:
+    return LoanRepaymentRead.model_validate(repayment).model_dump(mode="json")
 
 
 @router.get("")
@@ -33,7 +49,14 @@ async def list_loans(
     status_filter: Annotated[str | None, Query(alias="status")] = None,
 ) -> dict[str, Any]:
     loans, total = await service.list_loans(session, household, pagination, status=status_filter)
-    return success_response(page_payload([_loan(loan) for loan in loans], total, pagination))
+    remaining_map = await service.derived_remaining_map(session, loans)
+    return success_response(
+        page_payload(
+            [_loan(loan, remaining_principal=remaining_map[loan.id]) for loan in loans],
+            total,
+            pagination,
+        )
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -43,7 +66,8 @@ async def create_loan(
     payload: LoanCreate,
 ) -> dict[str, Any]:
     loan = await service.create_loan(session, household, payload)
-    return success_response(_loan(loan))
+    remaining_map = await service.derived_remaining_map(session, [loan])
+    return success_response(_loan(loan, remaining_principal=remaining_map[loan.id]))
 
 
 @router.get("/{loan_id}")
@@ -53,7 +77,8 @@ async def get_loan(
     loan_id: uuid.UUID,
 ) -> dict[str, Any]:
     loan = await service.get_loan(session, household.id, loan_id)
-    return success_response(_loan(loan))
+    remaining_map = await service.derived_remaining_map(session, [loan])
+    return success_response(_loan(loan, remaining_principal=remaining_map[loan.id]))
 
 
 @router.put("/{loan_id}")
@@ -64,7 +89,8 @@ async def update_loan(
     payload: LoanUpdate,
 ) -> dict[str, Any]:
     loan = await service.update_loan(session, household, loan_id, payload)
-    return success_response(_loan(loan))
+    remaining_map = await service.derived_remaining_map(session, [loan])
+    return success_response(_loan(loan, remaining_principal=remaining_map[loan.id]))
 
 
 @router.delete("/{loan_id}")
@@ -85,4 +111,41 @@ async def settle_loan(
     payload: LoanSettle,
 ) -> dict[str, Any]:
     loan = await service.settle_loan(session, household, loan_id, payload)
-    return success_response(_loan(loan))
+    remaining_map = await service.derived_remaining_map(session, [loan])
+    return success_response(_loan(loan, remaining_principal=remaining_map[loan.id]))
+
+
+@router.get("/{loan_id}/repayments")
+async def list_loan_repayments(
+    session: SessionDep,
+    household: CurrentHousehold,
+    loan_id: uuid.UUID,
+    pagination: PaginationDep,
+) -> dict[str, Any]:
+    items, total = await service.list_loan_repayments(session, household, loan_id, pagination)
+    return success_response(page_payload([_repayment(item) for item in items], total, pagination))
+
+
+@router.post("/{loan_id}/repayments", status_code=status.HTTP_201_CREATED)
+async def repay_loan(
+    session: SessionDep,
+    household: CurrentHousehold,
+    loan_id: uuid.UUID,
+    payload: LoanRepaymentCreate,
+) -> dict[str, Any]:
+    repayment = await service.repay_loan(session, household, loan_id, payload)
+    return success_response(_repayment(repayment))
+
+
+@router.post("/{loan_id}/repayments/{repayment_id}/reverse", status_code=status.HTTP_201_CREATED)
+async def reverse_loan_repayment(
+    session: SessionDep,
+    household: CurrentHousehold,
+    loan_id: uuid.UUID,
+    repayment_id: uuid.UUID,
+    payload: Annotated[LoanRepaymentReverse | None, Body()] = None,
+) -> dict[str, Any]:
+    repayment = await service.reverse_loan_repayment(
+        session, household, loan_id, repayment_id, payload or LoanRepaymentReverse()
+    )
+    return success_response(_repayment(repayment))

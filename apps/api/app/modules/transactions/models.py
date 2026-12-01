@@ -79,6 +79,9 @@ class Transaction(Base):
     transfer_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("finance.transfers.id"), nullable=True
     )
+    journal_entry_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("ledger.journal_entries.id"), unique=True, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { BookOpen, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { transactionsApi, type TransactionQuery } from "../api/endpoints";
 import { ApiError } from "../api/client";
 import type { Page, Transaction } from "../api/types";
+import { JournalEntryModal } from "../components/ledger/JournalEntryModal";
 import {
   Badge,
   Button,
@@ -82,6 +83,7 @@ export function TransactionsPage() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<TransactionQuery>({});
   const [keyword, setKeyword] = useState("");
+  const [entryId, setEntryId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
@@ -450,6 +452,16 @@ export function TransactionsPage() {
                       </td>
                       <td className="whitespace-nowrap px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">
+                          {transaction.journal_entry_id ? (
+                            <Button
+                              variant="ghost"
+                              className="h-8 px-2"
+                              title="查看会计凭证"
+                              onClick={() => setEntryId(transaction.journal_entry_id ?? null)}
+                            >
+                              <BookOpen className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : null}
                           {transaction.status === "draft" || canEditMetadata(transaction) ? (
                             <Button
                               variant="ghost"
@@ -703,6 +715,7 @@ export function TransactionsPage() {
           </div>
         </div>
       </Modal>
+      <JournalEntryModal entryId={entryId} onClose={() => setEntryId(null)} />
     </div>
   );
 }

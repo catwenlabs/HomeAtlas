@@ -41,6 +41,7 @@ from app.modules.imports.schemas import (
     ImportRowRead,
     ImportRowUpdate,
 )
+from app.modules.ledger.postings import post_transaction_entry
 from app.modules.transactions.models import Transaction
 
 EXCHANGE_RATE_PLACES = 12
@@ -1303,6 +1304,9 @@ async def _execute_row(
         )
         session.add(transaction)
         await session.flush()
+        if create_status == TransactionStatus.CONFIRMED.value:
+            await post_transaction_entry(session, household, transaction)
+            await session.flush()
     except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
         return "invalid", _error("IMPORT_ROW_INVALID", "row", str(exc))
     row.transaction_id = transaction.id
@@ -1406,13 +1410,29 @@ async def confirm_import(
             "create_status": create_status,
         },
     )
+    execute_after = _audit_data(batch)
+    if create_status == TransactionStatus.CONFIRMED.value and imported > 0:
+        imported_tx_ids = [row.transaction_id for row in rows if row.transaction_id is not None]
+        if imported_tx_ids:
+            entry_ids = list(
+                (
+                    await session.scalars(
+                        select(Transaction.journal_entry_id).where(
+                            Transaction.id.in_(imported_tx_ids),
+                            Transaction.journal_entry_id.is_not(None),
+                        )
+                    )
+                ).all()
+            )
+            if entry_ids:
+                execute_after["journal_entry_ids"] = [str(eid) for eid in entry_ids]
     write_audit(
         session,
         household_id=household.id,
         action="import.execute",
         entity_type="import_batch",
         entity_id=batch.id,
-        after=_audit_data(batch),
+        after=execute_after,
     )
     await session.commit()
     await session.refresh(batch)

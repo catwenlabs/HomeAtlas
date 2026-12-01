@@ -12,31 +12,25 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import (
-    CategoryType,
     InvestmentLinkDirection,
     InvestmentStatus,
-    TransactionSource,
     TransactionStatus,
-    TransactionType,
 )
 from app.core.exceptions import AppError
 from app.core.money import quantize_amount, quantize_money
 from app.modules.accounts.guards import ensure_withdrawable
 from app.modules.accounts.service import get_account
 from app.modules.audit.service import write_audit
-from app.modules.categories.defaults import INVESTMENT_INCOME_NAME, INVESTMENT_LOSS_NAME
-from app.modules.categories.models import Category
 from app.modules.currencies.service import get_currency
 from app.modules.exchange_rates.service import EXCHANGE_RATE_PLACES, resolve_rate
 from app.modules.households.models import Household
 from app.modules.households.service import household_today
 from app.modules.investments.models import Investment, InvestmentTransfer
 from app.modules.investments.schemas import FundTransferSpec, InvestmentRedeem
-from app.modules.transactions.models import Transaction
+from app.modules.ledger.postings import post_investment_redeem_entry
 from app.modules.transfers import service as transfers_service
 
 
@@ -52,37 +46,6 @@ def ensure_active(investment: Investment) -> None:
             status_code=409,
             error_code="INVESTMENT_ALREADY_REDEEMED",
         )
-
-
-async def _investment_category(
-    session: AsyncSession, household_id: UUID, *, profit: bool
-) -> Category:
-    """Runtime fallback for the built-in PnL categories (design section 7)."""
-    name = INVESTMENT_INCOME_NAME if profit else INVESTMENT_LOSS_NAME
-    category_type = CategoryType.INCOME.value if profit else CategoryType.EXPENSE.value
-    category = await session.scalar(
-        select(Category)
-        .where(
-            Category.household_id == household_id,
-            Category.name == name,
-            Category.category_type == category_type,
-        )
-        .order_by(Category.created_at.asc())
-        .limit(1)
-    )
-    if category is None:
-        category = Category(
-            household_id=household_id,
-            name=name,
-            category_type=category_type,
-            parent_id=None,
-            icon="trending-up" if profit else "trending-down",
-            sort_order=950 if profit else 951,
-            is_active=True,
-        )
-        session.add(category)
-        await session.flush()
-    return category
 
 
 async def execute_fund(
@@ -250,61 +213,19 @@ async def execute_redeem(
     pnl = quantize_money(to_amount - investment.principal)
     occurred_at = datetime.now(UTC)
 
-    # 1. Derived PnL row lands on the investment account FIRST, so the
-    #    account balance becomes principal + pnl == to_amount and the
-    #    transfer guard below passes naturally. transfer_id is attached
-    #    once the transfer row exists (FK satisfied at commit time).
-    pnl_transaction: Transaction | None = None
-    if pnl != Decimal("0"):
-        profit = pnl > Decimal("0")
-        if not profit:
-            # The derived loss row is a withdrawal like any other: it must
-            # pass the shared 5.1 guard before anything is written. Without
-            # this, a drifted investment-account balance would go negative
-            # mid-flow and only surface as a confusing transfer error.
-            investment_account = await get_account(session, household.id, investment_account_id)
-            await ensure_withdrawable(
-                session,
-                account=investment_account,
-                currency=investment_currency.code,
-                decrease=abs(pnl),
-            )
-        category = await _investment_category(session, household.id, profit=profit)
-        pnl_transaction = Transaction(
-            household_id=household.id,
-            account_id=investment_account_id,
-            category_id=category.id,
-            transaction_type=(
-                TransactionType.INCOME.value if profit else TransactionType.EXPENSE.value
-            ),
-            amount=abs(pnl),
-            currency=investment_currency.code,
-            base_amount=quantize_money(abs(pnl) * base_rate),
-            base_currency=base_currency.code,
-            exchange_rate=base_rate,
-            exchange_rate_date=today,
-            transaction_date=occurred_at,
-            description=f"Investment redeem PnL for {investment.name} ({investment.id})",
-            source=TransactionSource.SYSTEM.value,
-            status=TransactionStatus.CONFIRMED.value,
-        )
-        session.add(pnl_transaction)
-        await session.flush()
-        write_audit(
+    # 1. The investment account is credited by the full principal on redeem
+    #    (proceeds + loss, or proceeds - gain), so guard against a drifted
+    #    investment-account balance before writing anything.
+    if investment.principal > Decimal("0"):
+        investment_account = await get_account(session, household.id, investment_account_id)
+        await ensure_withdrawable(
             session,
-            household_id=household.id,
-            action="transaction.create",
-            entity_type="transaction",
-            entity_id=pnl_transaction.id,
-            after={
-                "transaction_type": pnl_transaction.transaction_type,
-                "amount": str(pnl_transaction.amount),
-                "investment_id": str(investment.id),
-                "note": "redeem pnl",
-            },
+            account=investment_account,
+            currency=investment_currency.code,
+            decrease=investment.principal,
         )
 
-    # 2. Transfer the proceeds back to the cash account.
+    # 2. Record the transfer shell and post the single atomic redeem entry.
     terms = await transfers_service.resolve_terms(
         session,
         household,
@@ -327,10 +248,20 @@ async def execute_redeem(
         description=f"Investment redeem for {investment.id}",
         occurred_at=occurred_at,
         status=TransactionStatus.CONFIRMED,
+        post_ledger=False,
+        check_funds=False,
     )
-    if pnl_transaction is not None:
-        pnl_transaction.transfer_id = transfer.id
-        await session.flush()
+    await post_investment_redeem_entry(
+        session,
+        household,
+        investment,
+        transfer,
+        principal=investment.principal,
+        to_amount=to_amount,
+        pnl=pnl,
+        base_rate=base_rate,
+    )
+    await session.flush()
 
     # 3. Terminal state with a pre-redeem snapshot for reversal rollback.
     investment.pre_redeem_value = investment.current_value

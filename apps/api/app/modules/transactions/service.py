@@ -20,6 +20,8 @@ from app.modules.audit.service import write_audit
 from app.modules.categories.models import Category
 from app.modules.currencies.service import get_currency
 from app.modules.households.models import Household
+from app.modules.ledger.engine import reverse_entry
+from app.modules.ledger.postings import post_transaction_entry
 from app.modules.transactions.models import Transaction
 from app.modules.transactions.schemas import (
     TransactionCreate,
@@ -60,6 +62,7 @@ def _audit_data(transaction: Transaction) -> dict[str, Any]:
         "status": transaction.status,
         "reverses_transaction_id": transaction.reverses_transaction_id,
         "transfer_id": transaction.transfer_id,
+        "journal_entry_id": transaction.journal_entry_id,
     }
 
 
@@ -242,6 +245,18 @@ async def set_opening_balance(
     else:
         transaction = existing
         before = _audit_data(transaction)
+        if transaction.journal_entry_id is not None:
+            await reverse_entry(
+                session,
+                household,
+                transaction.journal_entry_id,
+                occurred_at=transaction.transaction_date,
+                description=f"Replace opening balance for {account.name}",
+                source_id=transaction.id,
+                audit_entry=True,
+            )
+            transaction.journal_entry_id = None
+            await session.flush()
         transaction.amount = rounded_amount
         transaction.base_amount = base_amount
         transaction.base_currency = base_currency
@@ -253,6 +268,8 @@ async def set_opening_balance(
         transaction.source = OPENING_BALANCE_SOURCE
         action = "opening_balance.update"
 
+    await session.flush()
+    await post_transaction_entry(session, household, transaction)
     await session.flush()
     write_audit(
         session,
@@ -358,6 +375,9 @@ async def create_transaction(
     )
     session.add(transaction)
     await session.flush()
+    if status is TransactionStatus.CONFIRMED:
+        await post_transaction_entry(session, household, transaction)
+        await session.flush()
     write_audit(
         session,
         household_id=household.id,
@@ -432,6 +452,21 @@ async def _update_confirmed_metadata(
         transaction.description = changes["description"]
     after = _audit_data(transaction)
     if before != after:
+        if transaction.journal_entry_id is not None:
+            await reverse_entry(
+                session,
+                household,
+                transaction.journal_entry_id,
+                occurred_at=transaction.transaction_date,
+                description=f"Reclassify transaction {transaction.id}",
+                source_id=transaction.id,
+                audit_entry=False,
+            )
+            transaction.journal_entry_id = None
+            await session.flush()
+            await post_transaction_entry(session, household, transaction)
+            await session.flush()
+            after = _audit_data(transaction)
         write_audit(
             session,
             household_id=household.id,
@@ -531,15 +566,19 @@ async def update_transaction(
     if "external_id" in changes:
         transaction.external_id = changes["external_id"]
     transaction.status = final_status
+    await session.flush()
+
+    confirming = (
+        final_status == TransactionStatus.CONFIRMED.value
+        and before["status"] == TransactionStatus.DRAFT.value
+    )
+    if confirming:
+        await post_transaction_entry(session, household, transaction)
+        await session.flush()
 
     after = _audit_data(transaction)
     if before != after:
-        action = (
-            "transaction.confirm"
-            if final_status == TransactionStatus.CONFIRMED.value
-            and before["status"] == TransactionStatus.DRAFT.value
-            else "transaction.update"
-        )
+        action = "transaction.confirm" if confirming else "transaction.update"
         write_audit(
             session,
             household_id=household.id,
@@ -638,6 +677,18 @@ async def reverse_transaction(
     )
     session.add(reversal)
     await session.flush()
+    if original.journal_entry_id is not None:
+        rev_entry = await reverse_entry(
+            session,
+            household,
+            original.journal_entry_id,
+            occurred_at=occurred_at,
+            description=reversal.description,
+            source_id=reversal.id,
+            audit_entry=False,
+        )
+        reversal.journal_entry_id = rev_entry.id
+        await session.flush()
     write_audit(
         session,
         household_id=household.id,

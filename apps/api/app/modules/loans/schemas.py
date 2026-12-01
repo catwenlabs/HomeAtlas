@@ -24,6 +24,8 @@ class LoanCreate(BaseModel):
     due_day: Annotated[int | None, Field(ge=1, le=31)] = None
     repayment_type: RepaymentType
     linked_account_id: UUID | None = None
+    disburse_to_account_id: UUID | None = None
+    exchange_rate: Annotated[Decimal, Field(gt=0)] | None = None
     remaining_principal: Annotated[Decimal, Field(ge=0)] | None = None
     remark: Annotated[str | None, Field(max_length=500)] = None
 
@@ -36,6 +38,14 @@ class LoanCreate(BaseModel):
     def _remaining_within_principal(self) -> Self:
         if self.remaining_principal is not None and self.remaining_principal > self.principal:
             raise ValueError("remaining_principal cannot exceed principal")
+        if (
+            self.disburse_to_account_id is not None
+            and self.remaining_principal is not None
+            and self.remaining_principal != self.principal
+        ):
+            raise ValueError(
+                "remaining_principal must equal principal when disbursing to an account"
+            )
         return self
 
 
@@ -64,12 +74,16 @@ class LoanRead(BaseModel):
     institution: str | None
     principal: Decimal
     currency: str
+    base_amount: Decimal | None = None
+    base_currency: str | None = None
+    exchange_rate: Decimal | None = None
     annual_rate: Decimal
     start_date: date
     end_date: date | None
     due_day: int | None
     repayment_type: str
     linked_account_id: UUID | None
+    ledger_account_id: UUID | None = None
     remaining_principal: Decimal
     status: str
     settled_date: date | None
@@ -79,3 +93,48 @@ class LoanRead(BaseModel):
 
     # Derived display field: daily interest at the current rate.
     daily_interest: Decimal | None = None
+
+
+class LoanRepaymentCreate(BaseModel):
+    from_account_id: UUID
+    principal_amount: Annotated[Decimal, Field(ge=0)] = Decimal("0")
+    interest_amount: Annotated[Decimal, Field(ge=0)] = Decimal("0")
+    payment_date: date | None = None
+    exchange_rate: Annotated[Decimal, Field(gt=0)] | None = None
+    description: Annotated[str | None, Field(max_length=255)] = None
+
+    @model_validator(mode="after")
+    def _total_positive(self) -> Self:
+        if self.principal_amount + self.interest_amount <= 0:
+            raise ValueError("principal_amount + interest_amount must be positive")
+        return self
+
+
+class LoanRepaymentReverse(BaseModel):
+    occurred_at: datetime | None = None
+    reason: Annotated[str | None, Field(max_length=255)] = None
+
+
+class LoanRepaymentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    household_id: UUID
+    loan_id: UUID
+    from_account_id: UUID
+    currency: str
+    principal_amount: Decimal
+    interest_amount: Decimal
+    total_amount: Decimal
+    base_currency: str
+    exchange_rate: Decimal
+    base_principal: Decimal
+    base_interest: Decimal
+    base_total: Decimal
+    payment_date: date
+    description: str | None
+    status: str
+    journal_entry_id: UUID
+    reversal_entry_id: UUID | None
+    reversed_at: datetime | None
+    created_at: datetime

@@ -1,14 +1,9 @@
 """Income/expense statistics: totals, categories, periods, and time zones (Phase 1.4)."""
 
-from datetime import datetime
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
 
 from httpx import AsyncClient
-
-from app.modules.transactions.models import Transaction
-from app.modules.transfers.models import Transfer
 
 
 async def _create_account(
@@ -373,52 +368,29 @@ async def test_multi_currency_aggregates_base_amount(
 
 async def test_transfer_principal_excluded_and_fee_counted_once(
     db_client: AsyncClient,
-    db_app,
-    household: dict,
     household_headers: dict[str, str],
 ):
     account = await _create_account(db_client, household_headers, name="转出账户")
     target = await _create_account(db_client, household_headers, name="转入账户")
     await _set_opening(db_client, household_headers, account["id"], "1000")
-    fee_category = await _find_category(db_client, household_headers, "金融手续费")
 
-    async with db_app.state.db_session_factory() as session:
-        transfer = Transfer(
-            household_id=UUID(household["id"]),
-            from_account_id=UUID(account["id"]),
-            to_account_id=UUID(target["id"]),
-            from_amount=Decimal("500"),
-            from_currency="CNY",
-            to_amount=Decimal("500"),
-            to_currency="CNY",
-            exchange_rate=Decimal("1"),
-            fee=Decimal("5"),
-            fee_currency="CNY",
-            transfer_date=datetime.fromisoformat("2026-06-10T10:00:00+08:00"),
-            status="confirmed",
-        )
-        session.add(transfer)
-        await session.flush()
-        session.add(
-            Transaction(
-                household_id=UUID(household["id"]),
-                account_id=UUID(account["id"]),
-                category_id=UUID(fee_category["id"]),
-                transaction_type="expense",
-                amount=Decimal("5"),
-                currency="CNY",
-                base_amount=Decimal("5"),
-                base_currency="CNY",
-                exchange_rate=Decimal("1"),
-                exchange_rate_date=transfer.transfer_date.date(),
-                transaction_date=transfer.transfer_date,
-                description="Transfer fee",
-                source="system",
-                status="confirmed",
-                transfer_id=transfer.id,
-            )
-        )
-        await session.commit()
+    tr = await db_client.post(
+        "/api/v1/transfers",
+        headers=household_headers,
+        json={
+            "from_account_id": account["id"],
+            "to_account_id": target["id"],
+            "from_amount": "500",
+            "from_currency": "CNY",
+            "to_amount": "500",
+            "to_currency": "CNY",
+            "fee": "5",
+            "fee_currency": "CNY",
+            "transfer_date": "2026-06-10T10:00:00+08:00",
+            "status": "confirmed",
+        },
+    )
+    assert tr.status_code == 201, tr.text
 
     data = await _statistics(
         db_client,
@@ -667,52 +639,29 @@ async def test_account_balances_per_account_and_currency_totals(
 
 async def test_balance_statistics_include_transfer_principal(
     db_client: AsyncClient,
-    db_app,
-    household: dict,
     household_headers: dict[str, str],
 ):
     account = await _create_account(db_client, household_headers, name="转出账户")
     target = await _create_account(db_client, household_headers, name="转入账户")
     await _set_opening(db_client, household_headers, account["id"], "1000")
-    fee_category = await _find_category(db_client, household_headers, "金融手续费")
 
-    async with db_app.state.db_session_factory() as session:
-        transfer = Transfer(
-            household_id=UUID(household["id"]),
-            from_account_id=UUID(account["id"]),
-            to_account_id=UUID(target["id"]),
-            from_amount=Decimal("500"),
-            from_currency="CNY",
-            to_amount=Decimal("500"),
-            to_currency="CNY",
-            exchange_rate=Decimal("1"),
-            fee=Decimal("5"),
-            fee_currency="CNY",
-            transfer_date=datetime.fromisoformat("2026-06-10T10:00:00+08:00"),
-            status="confirmed",
-        )
-        session.add(transfer)
-        await session.flush()
-        session.add(
-            Transaction(
-                household_id=UUID(household["id"]),
-                account_id=UUID(account["id"]),
-                category_id=UUID(fee_category["id"]),
-                transaction_type="expense",
-                amount=Decimal("5"),
-                currency="CNY",
-                base_amount=Decimal("5"),
-                base_currency="CNY",
-                exchange_rate=Decimal("1"),
-                exchange_rate_date=transfer.transfer_date.date(),
-                transaction_date=transfer.transfer_date,
-                description="Transfer fee",
-                source="system",
-                status="confirmed",
-                transfer_id=transfer.id,
-            )
-        )
-        await session.commit()
+    tr = await db_client.post(
+        "/api/v1/transfers",
+        headers=household_headers,
+        json={
+            "from_account_id": account["id"],
+            "to_account_id": target["id"],
+            "from_amount": "500",
+            "from_currency": "CNY",
+            "to_amount": "500",
+            "to_currency": "CNY",
+            "fee": "5",
+            "fee_currency": "CNY",
+            "transfer_date": "2026-06-10T10:00:00+08:00",
+            "status": "confirmed",
+        },
+    )
+    assert tr.status_code == 201, tr.text
 
     balances = await _statistics(db_client, household_headers, "account-balances")
     by_id = {

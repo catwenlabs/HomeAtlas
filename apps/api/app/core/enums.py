@@ -98,3 +98,48 @@ class BalanceSource(StrEnum):
 class SortOrder(StrEnum):
     ASC = "asc"
     DESC = "desc"
+
+
+class LedgerAccountClass(StrEnum):
+    ASSET = "asset"
+    LIABILITY = "liability"
+    EQUITY = "equity"
+    INCOME = "income"
+    EXPENSE = "expense"
+
+
+class NormalBalance(StrEnum):
+    DEBIT = "debit"
+    CREDIT = "credit"
+
+
+class JournalEntryStatus(StrEnum):
+    POSTED = "posted"
+    REVERSED = "reversed"
+
+
+class JournalSourceType(StrEnum):
+    TRANSACTION = "transaction"
+    TRANSFER = "transfer"
+    OPENING_BALANCE = "opening_balance"
+    LOAN_DISBURSE = "loan_disburse"
+    LOAN_REPAY = "loan_repay"
+    LOAN_SETTLE = "loan_settle"
+    INVESTMENT_REDEEM = "investment_redeem"
+    TRADE = "trade"
+    FX_REVAL = "fx_reval"
+    REVERSAL = "reversal"
+    MANUAL = "manual"
+
+
+class SystemLedgerRole(StrEnum):
+    OPENING_BALANCE_EQUITY = "opening_balance_equity"
+    LOAN_WRITEOFF_EQUITY = "loan_writeoff_equity"
+    UNCATEGORIZED_INCOME = "uncategorized_income"
+    UNCATEGORIZED_EXPENSE = "uncategorized_expense"
+    TRANSFER_FEE_EXPENSE = "transfer_fee_expense"
+    LOAN_INTEREST_EXPENSE = "loan_interest_expense"
+    INVESTMENT_REALIZED_GAIN = "investment_realized_gain"
+    INVESTMENT_REALIZED_LOSS = "investment_realized_loss"
+    FX_GAIN = "fx_gain"
+    FX_LOSS = "fx_loss"

@@ -11,6 +11,12 @@ from app.core.pagination import Pagination, resolve_sort
 from app.modules.categories.defaults import FINANCIAL_FEE_NAME
 from app.modules.categories.models import Category
 from app.modules.categories.schemas import CategoryCreate, CategoryUpdate
+from app.modules.ledger.coa import (
+    category_classification,
+    has_journal_lines,
+    resolve_or_create_ledger_account_for_category,
+)
+from app.modules.ledger.models import LedgerAccount
 from app.modules.transactions.models import Transaction
 
 _SORTABLE = {
@@ -120,6 +126,14 @@ async def create_category(
             payload.parent_id,
             category_type=payload.category_type,
         )
+    ledger_account = await resolve_or_create_ledger_account_for_category(
+        session,
+        household_id=household_id,
+        name=payload.name,
+        category_type=payload.category_type.value,
+        parent_id=payload.parent_id,
+        is_active=payload.is_active,
+    )
     category = Category(
         household_id=household_id,
         name=payload.name,
@@ -128,6 +142,7 @@ async def create_category(
         icon=payload.icon,
         sort_order=payload.sort_order,
         is_active=payload.is_active,
+        ledger_account_id=ledger_account.id,
     )
     session.add(category)
     await session.commit()
@@ -165,6 +180,21 @@ async def update_category(
             status_code=400,
             error_code="CATEGORY_HAS_CHILDREN",
         )
+    if new_type is not None and CategoryType(new_type).value != category.category_type:
+        if category.ledger_account_id is not None:
+            ledger_account = await session.get(LedgerAccount, category.ledger_account_id)
+            if ledger_account is not None and ledger_account.is_system:
+                raise AppError(
+                    "Built-in system categories cannot change type",
+                    status_code=409,
+                    error_code="CATEGORY_SYSTEM_PROTECTED",
+                )
+            if await has_journal_lines(session, category.ledger_account_id):
+                raise AppError(
+                    "Cannot change category type after journal entries exist",
+                    status_code=409,
+                    error_code="LEDGER_ACCOUNT_HAS_JOURNAL_LINES",
+                )
 
     parent_provided = "parent_id" in changes
     parent_id = changes.get("parent_id")
@@ -191,6 +221,21 @@ async def update_category(
             setattr(category, field, CategoryType(value).value)
         elif value is not None or field in {"parent_id", "icon"}:
             setattr(category, field, value)
+
+    if category.ledger_account_id is not None:
+        ledger_account = await session.get(LedgerAccount, category.ledger_account_id)
+        if ledger_account is not None and not ledger_account.is_system:
+            ledger_account.name = category.name
+            ledger_account.is_active = category.is_active
+            acc_class, norm_bal, _ = category_classification(category.category_type)
+            ledger_account.account_class = acc_class
+            ledger_account.normal_balance = norm_bal
+            if parent_provided:
+                if category.parent_id is not None:
+                    parent = await session.get(Category, category.parent_id)
+                    ledger_account.parent_id = parent.ledger_account_id if parent else None
+                else:
+                    ledger_account.parent_id = None
 
     await session.commit()
     await session.refresh(category)
@@ -224,5 +269,19 @@ async def delete_category(
             status_code=409,
             error_code="CATEGORY_IN_USE",
         )
+    if category.ledger_account_id is not None and await has_journal_lines(
+        session, category.ledger_account_id
+    ):
+        raise AppError(
+            "Category ledger has journal lines; deactivate it instead",
+            status_code=409,
+            error_code="LEDGER_ACCOUNT_HAS_JOURNAL_LINES",
+        )
+    ledger_account_id = category.ledger_account_id
     await session.delete(category)
+    await session.flush()
+    if ledger_account_id is not None:
+        ledger_account = await session.get(LedgerAccount, ledger_account_id)
+        if ledger_account is not None and not ledger_account.is_system:
+            await session.delete(ledger_account)
     await session.commit()

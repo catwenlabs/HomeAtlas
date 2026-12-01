@@ -15,10 +15,14 @@ COPY app ./app
 COPY tests ./tests
 COPY alembic ./alembic
 COPY alembic.ini ./
+COPY entrypoint.sh ./
 
-RUN useradd --create-home appuser && chown -R appuser:appuser /srv
+RUN chmod +x /srv/entrypoint.sh \
+    && useradd --create-home appuser \
+    && chown -R appuser:appuser /srv
 USER appuser
 
 EXPOSE 8000
 
+ENTRYPOINT ["/srv/entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

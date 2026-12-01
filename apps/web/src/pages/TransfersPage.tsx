@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, BookOpen, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { transfersApi } from "../api/endpoints";
 import type { Transfer } from "../api/types";
+import { JournalEntryModal } from "../components/ledger/JournalEntryModal";
 import {
   Badge,
   Button,
@@ -45,6 +46,7 @@ export function TransfersPage() {
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [entryId, setEntryId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [form, setForm] = useState<TransferForm>({
     from_account_id: "",
@@ -291,6 +293,16 @@ export function TransfersPage() {
                               onClick={() => openEditWithId(transfer)}
                             >
                               编辑
+                            </Button>
+                          ) : null}
+                          {transfer.journal_entry_id ? (
+                            <Button
+                              variant="ghost"
+                              className="h-8 px-2"
+                              title="查看会计凭证"
+                              onClick={() => setEntryId(transfer.journal_entry_id ?? null)}
+                            >
+                              <BookOpen className="h-3.5 w-3.5" />
                             </Button>
                           ) : null}
                           {transfer.status === "confirmed" && !transfer.reverses_transfer_id ? (
@@ -543,6 +555,7 @@ export function TransfersPage() {
           </div>
         </div>
       </Modal>
+      <JournalEntryModal entryId={entryId} onClose={() => setEntryId(null)} />
     </div>
   );
 }

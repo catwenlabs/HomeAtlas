@@ -5,10 +5,15 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, select, union_all
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import AccountType, TransactionStatus, TransactionType
+from app.core.enums import (
+    AccountType,
+    JournalEntryStatus,
+    TransactionStatus,
+    TransactionType,
+)
 from app.core.exceptions import AppError, NotFoundError
 from app.core.pagination import Pagination, resolve_sort
 from app.modules.accounts.models import Account, AccountBalance
@@ -21,6 +26,12 @@ from app.modules.accounts.schemas import (
 )
 from app.modules.audit.service import write_audit
 from app.modules.currencies.service import get_currency
+from app.modules.ledger.coa import (
+    create_ledger_account_for_account_fields,
+    has_journal_lines,
+    sync_ledger_account_for_account,
+)
+from app.modules.ledger.models import JournalEntry, JournalEntryLine, LedgerAccount
 from app.modules.transactions.models import Transaction
 from app.modules.transfers.models import Transfer
 
@@ -31,7 +42,7 @@ _SORTABLE = {
     "is_active": Account.is_active,
 }
 
-_BALANCE_STATUSES = (TransactionStatus.CONFIRMED.value, TransactionStatus.REVERSED.value)
+_BALANCE_STATUSES = (JournalEntryStatus.POSTED.value, JournalEntryStatus.REVERSED.value)
 
 
 async def list_accounts(
@@ -74,6 +85,13 @@ async def create_account(
     session: AsyncSession, household_id: UUID, payload: AccountCreate
 ) -> Account:
     await get_currency(session, payload.currency)
+    ledger_account = await create_ledger_account_for_account_fields(
+        session,
+        household_id=household_id,
+        name=payload.name,
+        account_type=payload.account_type.value,
+        is_active=payload.is_active,
+    )
     account = Account(
         household_id=household_id,
         name=payload.name,
@@ -85,6 +103,7 @@ async def create_account(
         annual_rate=payload.annual_rate,
         liquidity=payload.liquidity.value if payload.liquidity else None,
         credit_limit=payload.credit_limit,
+        ledger_account_id=ledger_account.id,
     )
     session.add(account)
     await session.commit()
@@ -127,6 +146,7 @@ async def update_account(
     if "credit_limit" in changes:
         account.credit_limit = changes["credit_limit"]
     await session.flush()
+    await sync_ledger_account_for_account(session, account)
     if account_type_changed:
         write_audit(
             session,
@@ -176,110 +196,73 @@ async def delete_account(session: AsyncSession, household_id: UUID, account_id: 
             status_code=409,
             error_code="ACCOUNT_HAS_TRANSACTIONS",
         )
+    if account.ledger_account_id is not None and await has_journal_lines(
+        session, account.ledger_account_id
+    ):
+        raise AppError(
+            "Account ledger has journal lines; deactivate it instead",
+            status_code=409,
+            error_code="LEDGER_ACCOUNT_HAS_JOURNAL_LINES",
+        )
+    ledger_account_id = account.ledger_account_id
     await session.delete(account)
+    await session.flush()
+    if ledger_account_id is not None:
+        ledger_account = await session.get(LedgerAccount, ledger_account_id)
+        if ledger_account is not None and not ledger_account.is_system:
+            await session.delete(ledger_account)
     await session.commit()
 
 
 async def _book_balances(session: AsyncSession, account_id: UUID) -> dict[str, Decimal]:
-    signed_amount = case(
-        (Transaction.transaction_type == TransactionType.EXPENSE.value, -Transaction.amount),
-        else_=Transaction.amount,
-    )
-    transaction_rows = (
+    rows = (
         await session.execute(
-            select(Transaction.currency, func.sum(signed_amount))
-            .where(
-                Transaction.account_id == account_id,
-                Transaction.status.in_(_BALANCE_STATUSES),
+            select(
+                JournalEntryLine.currency,
+                func.coalesce(
+                    func.sum(JournalEntryLine.debit_amount - JournalEntryLine.credit_amount), 0
+                ),
             )
-            .group_by(Transaction.currency)
+            .join(Account, Account.ledger_account_id == JournalEntryLine.ledger_account_id)
+            .join(JournalEntry, JournalEntry.id == JournalEntryLine.journal_entry_id)
+            .where(
+                Account.id == account_id,
+                JournalEntry.status.in_(_BALANCE_STATUSES),
+            )
+            .group_by(JournalEntryLine.currency)
         )
     ).all()
     book: dict[str, Decimal] = defaultdict(Decimal)
-    for currency, total in transaction_rows:
-        book[str(currency).strip()] += total or Decimal("0")
-
-    transfers = list(
-        (
-            await session.scalars(
-                select(Transfer).where(
-                    or_(
-                        Transfer.from_account_id == account_id,
-                        Transfer.to_account_id == account_id,
-                    ),
-                    Transfer.status.in_(_BALANCE_STATUSES),
-                )
-            )
-        ).all()
-    )
-    for transfer in transfers:
-        # Transfer fees are represented by a derived expense transaction
-        # (spec 5.2), so only the principal moves are applied here.
-        if transfer.from_account_id == account_id:
-            book[str(transfer.from_currency).strip()] -= transfer.from_amount
-        if transfer.to_account_id == account_id:
-            book[str(transfer.to_currency).strip()] += transfer.to_amount
+    for currency, total in rows:
+        book[str(currency).strip()] = Decimal(total or 0)
     return book
 
 
 async def get_household_book_balances(
     session: AsyncSession, household_id: UUID
 ) -> dict[UUID, dict[str, Decimal]]:
-    """Return account_id -> {currency: book balance} for one household.
-
-    Same accounting rules as ``_book_balances``: confirmed + reversed
-    transactions (opening balances included) plus transfer principals.
-    Transfer fees stay represented by their derived expense transaction.
-    """
-    signed_amount = case(
-        (Transaction.transaction_type == TransactionType.EXPENSE.value, -Transaction.amount),
-        else_=Transaction.amount,
-    )
-    book: dict[UUID, dict[str, Decimal]] = {}
-    transaction_rows = (
-        await session.execute(
-            select(Transaction.account_id, Transaction.currency, func.sum(signed_amount))
-            .where(
-                Transaction.household_id == household_id,
-                Transaction.status.in_(_BALANCE_STATUSES),
-            )
-            .group_by(Transaction.account_id, Transaction.currency)
-        )
-    ).all()
-    for account_id, currency, total in transaction_rows:
-        book.setdefault(account_id, {})[str(currency).strip()] = total or Decimal("0")
-
-    transfer_moves = union_all(
-        select(
-            Transfer.from_account_id.label("account_id"),
-            Transfer.from_currency.label("currency"),
-            (-Transfer.from_amount).label("delta"),
-        ).where(
-            Transfer.household_id == household_id,
-            Transfer.status.in_(_BALANCE_STATUSES),
-        ),
-        select(
-            Transfer.to_account_id.label("account_id"),
-            Transfer.to_currency.label("currency"),
-            Transfer.to_amount.label("delta"),
-        ).where(
-            Transfer.household_id == household_id,
-            Transfer.status.in_(_BALANCE_STATUSES),
-        ),
-    ).subquery()
-    transfer_rows = (
+    """Return account_id -> {currency: book balance} derived from ledger lines."""
+    rows = (
         await session.execute(
             select(
-                transfer_moves.c.account_id,
-                transfer_moves.c.currency,
-                func.sum(transfer_moves.c.delta),
-            ).group_by(transfer_moves.c.account_id, transfer_moves.c.currency)
+                Account.id,
+                JournalEntryLine.currency,
+                func.coalesce(
+                    func.sum(JournalEntryLine.debit_amount - JournalEntryLine.credit_amount), 0
+                ),
+            )
+            .join(JournalEntryLine, JournalEntryLine.ledger_account_id == Account.ledger_account_id)
+            .join(JournalEntry, JournalEntry.id == JournalEntryLine.journal_entry_id)
+            .where(
+                Account.household_id == household_id,
+                JournalEntry.status.in_(_BALANCE_STATUSES),
+            )
+            .group_by(Account.id, JournalEntryLine.currency)
         )
     ).all()
-    for account_id, currency, total in transfer_rows:
-        balances = book.setdefault(account_id, {})
-        code = str(currency).strip()
-        balances[code] = balances.get(code, Decimal("0")) + (total or Decimal("0"))
+    book: dict[UUID, dict[str, Decimal]] = {}
+    for account_id, currency, total in rows:
+        book.setdefault(account_id, {})[str(currency).strip()] = Decimal(total or 0)
     return book
 
 

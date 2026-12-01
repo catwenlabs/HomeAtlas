@@ -14,6 +14,7 @@ from app.modules.audit.service import write_audit
 from app.modules.currencies.service import get_currency
 from app.modules.households.models import Household
 from app.modules.households.schemas import HouseholdUpdate
+from app.modules.ledger.models import JournalEntry
 from app.modules.transactions.models import Transaction
 from app.modules.transfers.models import Transfer
 
@@ -60,9 +61,15 @@ async def update_household(
         transfers = await session.scalar(
             select(func.count()).select_from(Transfer).where(Transfer.household_id == household_id)
         )
-        if (transactions or 0) + (transfers or 0) > 0:
+        entries = await session.scalar(
+            select(func.count())
+            .select_from(JournalEntry)
+            .where(JournalEntry.household_id == household_id)
+        )
+        if (transactions or 0) + (transfers or 0) + (entries or 0) > 0:
             raise AppError(
-                "base_currency cannot change after transactions or transfers exist",
+                "base_currency cannot change after transactions, transfers, or ledger "
+                "entries exist",
                 status_code=409,
                 error_code="BASE_CURRENCY_LOCKED",
             )

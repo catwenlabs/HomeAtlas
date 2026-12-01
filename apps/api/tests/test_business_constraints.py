@@ -8,7 +8,9 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.exc import IntegrityError
 
+from app.core.enums import SystemLedgerRole
 from app.modules.categories.models import Category
+from app.modules.ledger.coa import get_system_ledger_account
 from app.modules.transactions.models import Transaction
 from app.modules.transfers.models import Transfer
 
@@ -51,11 +53,15 @@ async def test_non_opening_transaction_must_be_positive(
 async def test_category_type_check(db_client: AsyncClient, db_app, household: dict):
     household, _, _ = await _household_and_account(db_client, household)
     async with db_app.state.db_session_factory() as session:
+        sys_acc = await get_system_ledger_account(
+            session, UUID(household["id"]), SystemLedgerRole.UNCATEGORIZED_EXPENSE
+        )
         session.add(
             Category(
                 household_id=UUID(household["id"]),
                 name="坏分类",
                 category_type="transfer",
+                ledger_account_id=sys_acc.id,
             )
         )
         with pytest.raises(IntegrityError):

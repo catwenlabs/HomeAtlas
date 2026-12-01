@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import CategoryType, TransactionSource, TransactionStatus, TransactionType
+from app.core.enums import TransactionStatus
 from app.core.exceptions import AppError, NotFoundError
 from app.core.money import quantize_amount, quantize_money
 from app.core.pagination import Pagination, resolve_sort
@@ -18,12 +18,11 @@ from app.modules.accounts.guards import ensure_withdrawable
 from app.modules.accounts.models import Account
 from app.modules.accounts.service import get_account
 from app.modules.audit.service import write_audit
-from app.modules.categories.defaults import FINANCIAL_FEE_NAME
-from app.modules.categories.models import Category
 from app.modules.currencies.service import get_currency
 from app.modules.households.models import Household
 from app.modules.investments.linkage import apply_reversal_linkage
-from app.modules.transactions.models import Transaction
+from app.modules.ledger.engine import reverse_entry
+from app.modules.ledger.postings import post_transfer_entry
 from app.modules.transfers.models import Transfer
 from app.modules.transfers.schemas import (
     TransferCreate,
@@ -80,25 +79,7 @@ def _audit_data(transfer: Transfer) -> dict[str, Any]:
         "description": transfer.description,
         "status": transfer.status,
         "reverses_transfer_id": transfer.reverses_transfer_id,
-    }
-
-
-def _fee_audit_data(transaction: Transaction) -> dict[str, Any]:
-    return {
-        "account_id": transaction.account_id,
-        "category_id": transaction.category_id,
-        "transaction_type": transaction.transaction_type,
-        "amount": transaction.amount,
-        "currency": transaction.currency,
-        "base_amount": transaction.base_amount,
-        "base_currency": transaction.base_currency,
-        "exchange_rate": transaction.exchange_rate,
-        "exchange_rate_date": transaction.exchange_rate_date,
-        "transaction_date": transaction.transaction_date,
-        "description": transaction.description,
-        "status": transaction.status,
-        "reverses_transaction_id": transaction.reverses_transaction_id,
-        "transfer_id": transaction.transfer_id,
+        "journal_entry_id": transfer.journal_entry_id,
     }
 
 
@@ -267,70 +248,6 @@ async def resolve_terms(
     )
 
 
-async def _fee_category(session: AsyncSession, household_id: UUID) -> Category:
-    category = await session.scalar(
-        select(Category)
-        .where(
-            Category.household_id == household_id,
-            Category.name == FINANCIAL_FEE_NAME,
-            Category.category_type == CategoryType.EXPENSE.value,
-        )
-        .order_by(Category.created_at.asc())
-        .limit(1)
-    )
-    if category is None:  # pragma: no cover - default categories always include it
-        category = Category(
-            household_id=household_id,
-            name=FINANCIAL_FEE_NAME,
-            category_type=CategoryType.EXPENSE.value,
-            parent_id=None,
-            icon="receipt",
-            sort_order=990,
-            is_active=True,
-        )
-        session.add(category)
-        await session.flush()
-    return category
-
-
-async def _create_fee_transaction(
-    session: AsyncSession,
-    household: Household,
-    transfer: Transfer,
-    terms: TransferTerms,
-    occurred_at: datetime,
-) -> Transaction:
-    category = await _fee_category(session, household.id)
-    fee_transaction = Transaction(
-        household_id=household.id,
-        account_id=terms.from_account.id,
-        category_id=category.id,
-        transaction_type=TransactionType.EXPENSE.value,
-        amount=terms.fee,
-        currency=terms.fee_currency,
-        base_amount=terms.fee_base_amount,
-        base_currency=terms.base_currency,
-        exchange_rate=terms.fee_exchange_rate,
-        exchange_rate_date=occurred_at.date(),
-        transaction_date=occurred_at,
-        description=f"Transfer fee for transfer {transfer.id}",
-        source=TransactionSource.SYSTEM.value,
-        status=TransactionStatus.CONFIRMED.value,
-        transfer_id=transfer.id,
-    )
-    session.add(fee_transaction)
-    await session.flush()
-    write_audit(
-        session,
-        household_id=household.id,
-        action="transaction.create",
-        entity_type="transaction",
-        entity_id=fee_transaction.id,
-        after=_fee_audit_data(fee_transaction),
-    )
-    return fee_transaction
-
-
 async def persist_transfer(
     session: AsyncSession,
     household: Household,
@@ -339,13 +256,15 @@ async def persist_transfer(
     description: str | None,
     occurred_at: datetime,
     status: TransactionStatus,
+    post_ledger: bool = True,
+    check_funds: bool = True,
 ) -> Transfer:
-    """Build the transfer row (and its fee leg) WITHOUT committing.
+    """Build the transfer row WITHOUT committing.
 
     Composers of larger flows (investment fund/redeem) call this inside
     their own transaction so the whole business action is atomic.
     """
-    if status is TransactionStatus.CONFIRMED:
+    if status is TransactionStatus.CONFIRMED and check_funds:
         await _ensure_transfer_funds(session, terms)
 
     transfer = Transfer(
@@ -368,15 +287,17 @@ async def persist_transfer(
     session.add(transfer)
     await session.flush()
 
-    fee_transaction: Transaction | None = None
-    if status is TransactionStatus.CONFIRMED and terms.fee > 0:
-        fee_transaction = await _create_fee_transaction(
-            session, household, transfer, terms, occurred_at
+    if status is TransactionStatus.CONFIRMED and post_ledger:
+        await post_transfer_entry(
+            session,
+            household,
+            transfer,
+            fee_base_amount=terms.fee_base_amount,
+            fee_exchange_rate=terms.fee_exchange_rate,
         )
+        await session.flush()
 
     after = _audit_data(transfer)
-    if fee_transaction is not None:
-        after["fee_transaction_id"] = fee_transaction.id
     write_audit(
         session,
         household_id=household.id,
@@ -522,19 +443,21 @@ async def update_transfer(
     transfer.status = final_status.value
     await session.flush()
 
-    fee_transaction: Transaction | None = None
     confirming = (
         final_status is TransactionStatus.CONFIRMED
         and before["status"] == TransactionStatus.DRAFT.value
     )
-    if confirming and terms.fee > 0:
-        fee_transaction = await _create_fee_transaction(
-            session, household, transfer, terms, transfer.transfer_date
+    if confirming:
+        await post_transfer_entry(
+            session,
+            household,
+            transfer,
+            fee_base_amount=terms.fee_base_amount,
+            fee_exchange_rate=terms.fee_exchange_rate,
         )
+        await session.flush()
 
     after = _audit_data(transfer)
-    if fee_transaction is not None:
-        after["fee_transaction_id"] = fee_transaction.id
     if before != after:
         write_audit(
             session,
@@ -568,59 +491,6 @@ async def delete_transfer(session: AsyncSession, household: Household, transfer_
     )
     await session.delete(transfer)
     await session.commit()
-
-
-async def _reverse_derived_transaction(
-    session: AsyncSession,
-    household: Household,
-    reversal: Transfer,
-    derived: Transaction,
-) -> Transaction:
-    """Reverse one transfer-derived row (fee expense or redeem PnL).
-
-    The reversal flips the direction: an expense un-posts as income and
-    vice versa, mirroring the original amounts exactly.
-    """
-    reversed_type = (
-        TransactionType.INCOME.value
-        if derived.transaction_type == TransactionType.EXPENSE.value
-        else TransactionType.EXPENSE.value
-    )
-    derived.status = TransactionStatus.REVERSED.value
-    derived_reversal = Transaction(
-        household_id=household.id,
-        account_id=derived.account_id,
-        category_id=derived.category_id,
-        transaction_type=reversed_type,
-        amount=derived.amount,
-        currency=str(derived.currency).strip(),
-        base_amount=derived.base_amount,
-        base_currency=str(derived.base_currency).strip(),
-        exchange_rate=derived.exchange_rate,
-        exchange_rate_date=reversal.transfer_date.date(),
-        transaction_date=reversal.transfer_date,
-        description=f"Reversal of transfer-derived transaction {derived.id}",
-        source=TransactionSource.SYSTEM.value,
-        status=TransactionStatus.CONFIRMED.value,
-        reverses_transaction_id=derived.id,
-        transfer_id=reversal.id,
-    )
-    session.add(derived_reversal)
-    await session.flush()
-    write_audit(
-        session,
-        household_id=household.id,
-        action="transaction.reverse",
-        entity_type="transaction",
-        entity_id=derived.id,
-        before=_fee_audit_data(derived),
-        after={
-            "status": derived.status,
-            "reversal_id": derived_reversal.id,
-            "reversal": _fee_audit_data(derived_reversal),
-        },
-    )
-    return derived_reversal
 
 
 async def reverse_transfer(
@@ -688,30 +558,24 @@ async def reverse_transfer(
     session.add(reversal)
     await session.flush()
 
-    derived_transactions = list(
-        (
-            await session.scalars(
-                select(Transaction)
-                .where(
-                    Transaction.transfer_id == original.id,
-                    Transaction.status == TransactionStatus.CONFIRMED.value,
-                )
-                .order_by(Transaction.created_at.asc())
-            )
-        ).all()
-    )
-    derived_reversal_ids = [
-        (await _reverse_derived_transaction(session, household, reversal, derived)).id
-        for derived in derived_transactions
-    ]
+    if original.journal_entry_id is not None:
+        rev_entry = await reverse_entry(
+            session,
+            household,
+            original.journal_entry_id,
+            occurred_at=occurred_at,
+            description=reversal.description,
+            source_id=reversal.id,
+            audit_entry=False,
+        )
+        reversal.journal_entry_id = rev_entry.id
+        await session.flush()
 
     after = {
         "status": original.status,
         "reversal_id": reversal.id,
         "reversal": _audit_data(reversal),
     }
-    if derived_reversal_ids:
-        after["derived_reversal_ids"] = derived_reversal_ids
     write_audit(
         session,
         household_id=household.id,

@@ -138,9 +138,11 @@ async def clean_db(db_app: FastAPI, db_client: AsyncClient) -> AsyncIterator[Non
                 "finance.net_worth_snapshots, finance.exchange_rates, "
                 "finance.holdings, finance.investment_transfers, "
                 "finance.investment_tag_links, finance.investment_tags, "
-                "finance.investments, finance.loans, "
+                "finance.investments, finance.loan_repayments, finance.loans, "
                 "finance.transactions, finance.transfers, finance.categories, "
-                "core.accounts, core.households RESTART IDENTITY CASCADE"
+                "core.accounts, ledger.journal_entry_lines, "
+                "ledger.journal_entries, ledger.ledger_accounts, "
+                "core.households RESTART IDENTITY CASCADE"
             )
         )
         await session.commit()
@@ -172,6 +174,7 @@ def create_household(db_app: FastAPI) -> Any:
         timezone: str = "Asia/Shanghai",
     ) -> str:
         from app.modules.households.models import Household
+        from app.modules.ledger.coa import ensure_system_ledger_accounts
 
         async with db_app.state.db_session_factory() as session:
             household = Household(
@@ -180,6 +183,8 @@ def create_household(db_app: FastAPI) -> Any:
                 timezone=timezone,
             )
             session.add(household)
+            await session.flush()
+            await ensure_system_ledger_accounts(session, household.id)
             await session.commit()
             await session.refresh(household)
             return str(household.id)

@@ -24,16 +24,23 @@ from decimal import Decimal
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Text, cast, func, literal, select
+from sqlalchemy import Text, case, cast, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import CategoryType, TransactionStatus, TransactionType
+from app.core.enums import (
+    CategoryType,
+    JournalEntryStatus,
+    LedgerAccountClass,
+    SystemLedgerRole,
+    TransactionType,
+)
 from app.core.exceptions import AppError
 from app.core.money import quantize_amount, quantize_money
 from app.modules.accounts.models import Account
 from app.modules.accounts.service import get_household_book_balances
 from app.modules.categories.models import Category
 from app.modules.households.models import Household
+from app.modules.ledger.models import JournalEntry, JournalEntryLine, LedgerAccount
 from app.modules.statistics.schemas import (
     AccountBalancesStatistics,
     AccountBalanceSummary,
@@ -48,12 +55,22 @@ from app.modules.statistics.schemas import (
     OverviewStatistics,
     PeriodStatisticsItem,
 )
-from app.modules.transactions.models import Transaction
 
 Granularity = Literal["day", "month", "year"]
 MonthlyGranularity = Literal["month", "year"]
 
-_STAT_TYPES = (TransactionType.INCOME.value, TransactionType.EXPENSE.value)
+_STAT_TYPES = (LedgerAccountClass.INCOME.value, LedgerAccountClass.EXPENSE.value)
+_UNCATEGORIZED_ROLES = (
+    SystemLedgerRole.UNCATEGORIZED_INCOME.value,
+    SystemLedgerRole.UNCATEGORIZED_EXPENSE.value,
+)
+_SIGNED_PNL_BASE = case(
+    (
+        LedgerAccount.account_class == LedgerAccountClass.INCOME.value,
+        JournalEntryLine.base_credit - JournalEntryLine.base_debit,
+    ),
+    else_=JournalEntryLine.base_debit - JournalEntryLine.base_credit,
+)
 _PERIOD_FORMATS: dict[str, str] = {
     "day": "YYYY-MM-DD",
     "month": "YYYY-MM",
@@ -99,22 +116,22 @@ def _range_filters(
 ) -> list[Any]:
     tz = ZoneInfo(household.timezone)
     filters: list[Any] = [
-        Transaction.household_id == household.id,
-        Transaction.transaction_type.in_(_STAT_TYPES),
-        Transaction.status == TransactionStatus.CONFIRMED.value,
-        Transaction.reverses_transaction_id.is_(None),
-        Transaction.transaction_date >= datetime.combine(start_date, time.min, tzinfo=tz),
-        Transaction.transaction_date
+        JournalEntry.household_id == household.id,
+        LedgerAccount.account_class.in_(_STAT_TYPES),
+        JournalEntry.status == JournalEntryStatus.POSTED.value,
+        JournalEntry.reverses_entry_id.is_(None),
+        JournalEntry.entry_date >= datetime.combine(start_date, time.min, tzinfo=tz),
+        JournalEntry.entry_date
         < datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=tz),
     ]
     if transaction_type is not None:
-        filters.append(Transaction.transaction_type == transaction_type.value)
+        filters.append(LedgerAccount.account_class == transaction_type.value)
     return filters
 
 
 def _period_expression(household: Household, granularity: Granularity) -> Any:
     zone = cast(literal(household.timezone), Text)
-    local_timestamp = func.timezone(zone, Transaction.transaction_date)
+    local_timestamp = func.timezone(zone, JournalEntry.entry_date)
     return func.to_char(local_timestamp, _PERIOD_FORMATS[granularity])
 
 
@@ -167,12 +184,15 @@ async def _income_expense_totals(
     rows = (
         await session.execute(
             select(
-                Transaction.transaction_type,
-                func.sum(Transaction.base_amount),
+                LedgerAccount.account_class,
+                func.sum(_SIGNED_PNL_BASE),
                 func.count(),
             )
+            .select_from(JournalEntryLine)
+            .join(JournalEntry, JournalEntry.id == JournalEntryLine.journal_entry_id)
+            .join(LedgerAccount, LedgerAccount.id == JournalEntryLine.ledger_account_id)
             .where(*_range_filters(household, start, end))
-            .group_by(Transaction.transaction_type)
+            .group_by(LedgerAccount.account_class)
         )
     ).all()
 
@@ -316,24 +336,28 @@ async def category_statistics(
     transaction_type: CategoryType | None = None,
 ) -> dict[str, Any]:
     start, end = _resolve_range(household, start_date, end_date)
-    category_type = func.coalesce(Category.category_type, Transaction.transaction_type)
+    category_label = case(
+        (LedgerAccount.system_role.in_(_UNCATEGORIZED_ROLES), literal(UNCATEGORIZED_NAME)),
+        else_=func.coalesce(Category.name, LedgerAccount.name),
+    )
     rows = (
         await session.execute(
             select(
-                Transaction.category_id,
-                Category.name,
-                category_type,
-                func.sum(Transaction.base_amount),
+                Category.id,
+                category_label,
+                LedgerAccount.account_class,
+                func.sum(_SIGNED_PNL_BASE),
                 func.count(),
             )
-            .select_from(Transaction)
-            .outerjoin(Category, Category.id == Transaction.category_id)
+            .select_from(JournalEntryLine)
+            .join(JournalEntry, JournalEntry.id == JournalEntryLine.journal_entry_id)
+            .join(LedgerAccount, LedgerAccount.id == JournalEntryLine.ledger_account_id)
+            .outerjoin(Category, Category.ledger_account_id == LedgerAccount.id)
             .where(*_range_filters(household, start, end, transaction_type))
             .group_by(
-                Transaction.category_id,
-                Category.name,
-                Category.category_type,
-                Transaction.transaction_type,
+                Category.id,
+                category_label,
+                LedgerAccount.account_class,
             )
         )
     ).all()
@@ -388,12 +412,15 @@ async def monthly_statistics(
         await session.execute(
             select(
                 period,
-                Transaction.transaction_type,
-                func.sum(Transaction.base_amount),
+                LedgerAccount.account_class,
+                func.sum(_SIGNED_PNL_BASE),
                 func.count(),
             )
+            .select_from(JournalEntryLine)
+            .join(JournalEntry, JournalEntry.id == JournalEntryLine.journal_entry_id)
+            .join(LedgerAccount, LedgerAccount.id == JournalEntryLine.ledger_account_id)
             .where(*_range_filters(household, start, end))
-            .group_by(period, Transaction.transaction_type)
+            .group_by(period, LedgerAccount.account_class)
         )
     ).all()
     income, expense, income_count, expense_count = _aggregate_periods(rows)
@@ -453,12 +480,15 @@ async def cashflow(
         await session.execute(
             select(
                 period,
-                Transaction.transaction_type,
-                func.sum(Transaction.base_amount),
+                LedgerAccount.account_class,
+                func.sum(_SIGNED_PNL_BASE),
                 func.count(),
             )
+            .select_from(JournalEntryLine)
+            .join(JournalEntry, JournalEntry.id == JournalEntryLine.journal_entry_id)
+            .join(LedgerAccount, LedgerAccount.id == JournalEntryLine.ledger_account_id)
             .where(*_range_filters(household, start, end))
-            .group_by(period, Transaction.transaction_type)
+            .group_by(period, LedgerAccount.account_class)
         )
     ).all()
     income, expense, income_count, expense_count = _aggregate_periods(rows)

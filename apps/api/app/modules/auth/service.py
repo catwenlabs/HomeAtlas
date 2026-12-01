@@ -29,6 +29,10 @@ from app.modules.categories.models import Category
 from app.modules.currencies.defaults import BUILTIN_CURRENCY_CODES, seed_currencies
 from app.modules.currencies.service import get_currency
 from app.modules.households.models import Household
+from app.modules.ledger.coa import (
+    ensure_system_ledger_accounts,
+    resolve_or_create_ledger_account_for_category,
+)
 
 
 async def setup_status(session: AsyncSession) -> SetupStatus:
@@ -74,6 +78,7 @@ async def setup(session: AsyncSession, payload: SetupRequest) -> TokenResponse:
     )
     session.add(household)
     await session.flush()
+    await ensure_system_ledger_accounts(session, household.id)
 
     categories = (
         payload.categories
@@ -88,21 +93,29 @@ async def setup(session: AsyncSession, payload: SetupRequest) -> TokenResponse:
             for item in DEFAULT_CATEGORIES
         ]
     )
-    session.add_all(
-        [
-            Category(
-                household_id=household.id,
-                name=item.name,
-                category_type=item.category_type,
-                parent_id=None,
-                icon=item.icon,
-                sort_order=item.sort_order,
-                is_active=True,
-            )
-            for item in categories
-        ]
-    )
-    await session.flush()
+    created_categories: list[Category] = []
+    for item in categories:
+        ledger_account = await resolve_or_create_ledger_account_for_category(
+            session,
+            household_id=household.id,
+            name=item.name,
+            category_type=item.category_type,
+            parent_id=None,
+            is_active=True,
+        )
+        cat = Category(
+            household_id=household.id,
+            name=item.name,
+            category_type=item.category_type,
+            parent_id=None,
+            icon=item.icon,
+            sort_order=item.sort_order,
+            is_active=True,
+            ledger_account_id=ledger_account.id,
+        )
+        session.add(cat)
+        await session.flush()
+        created_categories.append(cat)
 
     user = User(
         household_id=household.id,

@@ -78,5 +78,6 @@ class TransactionRead(BaseModel):
     status: str
     reverses_transaction_id: UUID | None
     transfer_id: UUID | None
+    journal_entry_id: UUID | None = None
     created_at: datetime
     updated_at: datetime

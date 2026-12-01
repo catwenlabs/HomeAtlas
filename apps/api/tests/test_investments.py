@@ -615,9 +615,9 @@ async def test_loss_redeem_guarded_when_cash_drifted_below_principal(
     )
     assert redeemed.status_code == 409, redeemed.text
     assert redeemed.json()["error_code"] == "INSUFFICIENT_BALANCE"
-    # The guard fires on the derived loss row itself: it names the loss
-    # 5500 (= principal 10000 - proceeds 4500), not the transfer proceeds.
-    assert "5500" in redeemed.json()["message"]
+    # The guard checks the full principal reduction (10000) before writing
+    # the atomic redeem entry, preventing a drifted balance from going negative.
+    assert "10000" in redeemed.json()["message"]
     # Nothing persisted: the drifted balance is untouched.
     assert await _book_balance(db_client, household_headers, brokerage["id"]) == Decimal("5000")
 
@@ -999,18 +999,22 @@ async def test_cross_currency_redeem_uses_rate_table(
     )
     assert redeemed.status_code == 200, redeemed.text
 
-    transactions = await db_client.get(
-        f"/api/v1/accounts/{dollar_brokerage['id']}/transactions",
+    redeem_transfer_id = redeemed.json()["data"]["redeem_transfer_id"]
+    transfer_res = await db_client.get(
+        f"/api/v1/transfers/{redeem_transfer_id}", headers=household_headers
+    )
+    entry_res = await db_client.get(
+        f"/api/v1/ledger/entries/{transfer_res.json()['data']['journal_entry_id']}",
         headers=household_headers,
     )
-    pnl_rows = [
-        row
-        for row in transactions.json()["data"]["items"]
-        if row["source"] == "system" and row["status"] == "confirmed"
-    ]
-    assert len(pnl_rows) == 1
-    assert pnl_rows[0]["transaction_type"] == "income"
-    assert pnl_rows[0]["base_amount"] == "72.00000000"  # 10 USD pnl * 7.2
+    assert entry_res.status_code == 200
+    pnl_line = next(
+        line
+        for line in entry_res.json()["data"]["lines"]
+        if line["ledger_account_name"] == "投资收益"
+    )
+    assert pnl_line["credit_amount"] == "10.00000000"
+    assert pnl_line["base_credit"] == "72.00000000"  # 10 USD pnl * 7.2
 
 
 async def test_household_holdings_aggregation(

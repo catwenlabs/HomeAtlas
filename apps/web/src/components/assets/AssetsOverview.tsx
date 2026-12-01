@@ -25,9 +25,15 @@ import {
 import { useState } from "react";
 
 import { ApiError } from "../../api/client";
-import { assetsApi, investmentsApi, loansApi } from "../../api/endpoints";
+import {
+  assetsApi,
+  investmentsApi,
+  ledgerApi,
+  loansApi,
+  reportsApi,
+} from "../../api/endpoints";
 import { money, pnlClass } from "../../lib/utils";
-import { Card, CardHeader, EmptyState, ErrorBanner, Spinner } from "../ui";
+import { Badge, Card, CardHeader, EmptyState, ErrorBanner, Spinner } from "../ui";
 import { StatCard } from "./StatCard";
 
 const TYPE_COLORS = [
@@ -69,6 +75,14 @@ export function AssetsOverview({ base }: { base: string }) {
   const investments = useQuery({
     queryKey: ["investments", "overview-allocation"],
     queryFn: () => investmentsApi.list(),
+  });
+  const balanceSheet = useQuery({
+    queryKey: ["reports", "balance-sheet"],
+    queryFn: () => reportsApi.balanceSheet(),
+  });
+  const trialBalance = useQuery({
+    queryKey: ["ledger", "trial-balance"],
+    queryFn: () => ledgerApi.trialBalance(),
   });
 
   const recordSnapshot = useMutation({
@@ -319,6 +333,104 @@ export function AssetsOverview({ base }: { base: string }) {
           ) : null}
         </div>
       </div>
+
+      {balanceSheet.data ? (
+        <Card className="p-5">
+          <CardHeader
+            title="标准资产负债表 & 试算平衡"
+            description={`账面本位币 (${base}) · 截至 ${balanceSheet.data.as_of}`}
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {trialBalance.data ? (
+                  <Badge tone={trialBalance.data.is_balanced ? "green" : "red"}>
+                    {trialBalance.data.is_balanced
+                      ? `试算平衡 (${money(trialBalance.data.total_debit, base)})`
+                      : "试算不平衡"}
+                  </Badge>
+                ) : null}
+                <Badge tone={balanceSheet.data.is_balanced ? "green" : "red"}>
+                  {balanceSheet.data.is_balanced ? "资产 = 负债 + 权益" : "报表不平衡"}
+                </Badge>
+              </div>
+            }
+          />
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <div className="rounded-xl border border-slate-200/80 p-3.5">
+              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-700">
+                <span>资产（Assets）</span>
+                <span className="text-sm text-indigo-700">
+                  {money(balanceSheet.data.total_assets, base)}
+                </span>
+              </div>
+              <ul className="space-y-1 text-xs text-slate-600">
+                {balanceSheet.data.assets
+                  .filter((item) => Number(item.balance) !== 0)
+                  .map((item) => (
+                    <li key={item.ledger_account_id} className="flex justify-between gap-2">
+                      <span className="truncate">{item.name}</span>
+                      <span className="whitespace-nowrap font-medium">
+                        {money(item.balance, base)}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 p-3.5">
+              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-700">
+                <span>负债（Liabilities）</span>
+                <span className="text-sm text-red-700">
+                  {money(balanceSheet.data.total_liabilities, base)}
+                </span>
+              </div>
+              <ul className="space-y-1 text-xs text-slate-600">
+                {balanceSheet.data.liabilities
+                  .filter((item) => Number(item.balance) !== 0)
+                  .map((item) => (
+                    <li key={item.ledger_account_id} className="flex justify-between gap-2">
+                      <span className="truncate">{item.name}</span>
+                      <span className="whitespace-nowrap font-medium">
+                        {money(item.balance, base)}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 p-3.5">
+              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-700">
+                <span>所有者权益 + 当期净收益</span>
+                <span className="text-sm text-emerald-700">
+                  {money(
+                    Number(balanceSheet.data.total_equity) + Number(balanceSheet.data.net_income),
+                    base,
+                  )}
+                </span>
+              </div>
+              <ul className="space-y-1 text-xs text-slate-600">
+                {balanceSheet.data.equity
+                  .filter((item) => Number(item.balance) !== 0)
+                  .map((item) => (
+                    <li key={item.ledger_account_id} className="flex justify-between gap-2">
+                      <span className="truncate">{item.name}</span>
+                      <span className="whitespace-nowrap font-medium">
+                        {money(item.balance, base)}
+                      </span>
+                    </li>
+                  ))}
+                <li className="flex justify-between gap-2 border-t border-slate-100 pt-1 font-medium text-slate-700">
+                  <span>未结转当期净收益</span>
+                  <span>{money(balanceSheet.data.net_income, base)}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>{balanceSheet.data.classification_note}</span>
+            <span className="font-medium text-slate-700">
+              负债与权益总计：{money(balanceSheet.data.total_liabilities_and_equity, base)}
+            </span>
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="p-5">
         <button
