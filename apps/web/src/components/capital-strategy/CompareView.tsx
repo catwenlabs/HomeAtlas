@@ -58,19 +58,21 @@ export function CompareView({ comparison, onSelectScenario }: CompareViewProps) 
           }
         />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left text-sm">
+          <table className="w-full min-w-[840px] text-left text-sm">
             <thead>
               <tr className="border-b border-ink/8 bg-canvas/50 text-xs font-semibold text-ink/55">
-                <th className="px-4 py-3">排名</th>
-                <th className="px-4 py-3">方案</th>
-                <th className="px-4 py-3">初始本金</th>
-                <th className="px-4 py-3">占用天数</th>
-                <th className="px-4 py-3">最终资金</th>
-                <th className="px-4 py-3">累计利息</th>
-                <th className="px-4 py-3">累计手续费</th>
-                <th className="px-4 py-3">资金成本</th>
-                <th className="px-4 py-3">净收益 / 保本汇率</th>
-                {comparison.comparable ? <th className="px-4 py-3">较最优差额</th> : null}
+                <th className="min-w-28 whitespace-nowrap px-4 py-3">排名</th>
+                <th className="whitespace-nowrap px-4 py-3">方案</th>
+                <th className="whitespace-nowrap px-4 py-3">初始本金</th>
+                <th className="whitespace-nowrap px-4 py-3">占用天数</th>
+                <th className="whitespace-nowrap px-4 py-3">最终资金</th>
+                <th className="whitespace-nowrap px-4 py-3">累计利息</th>
+                <th className="whitespace-nowrap px-4 py-3">累计手续费</th>
+                <th className="whitespace-nowrap px-4 py-3">资金成本</th>
+                <th className="whitespace-nowrap px-4 py-3">净收益 / 保本汇率</th>
+                {comparison.comparable ? (
+                  <th className="whitespace-nowrap px-4 py-3">较最优差额</th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-ink/6">
@@ -82,18 +84,24 @@ export function CompareView({ comparison, onSelectScenario }: CompareViewProps) 
                     onClick={() => onSelectScenario(item.scenarioId)}
                     className="cursor-pointer transition hover:bg-primary-50/35"
                   >
-                    <td className="px-4 py-3">
+                    <td className="min-w-28 whitespace-nowrap px-4 py-3">
                       {item.rank === 1 ? (
-                        <Badge tone="green" className="gap-1">
-                          <Trophy className="h-3 w-3" />
+                        <Badge tone="green" className="gap-1 whitespace-nowrap">
+                          <Trophy className="h-3 w-3 shrink-0" />
                           #1 最优
                         </Badge>
                       ) : item.rank ? (
-                        <Badge tone="slate">#{item.rank}</Badge>
+                        <Badge tone="slate" className="whitespace-nowrap">
+                          #{item.rank}
+                        </Badge>
                       ) : !item.enabled ? (
-                        <Badge tone="slate">已停用</Badge>
+                        <Badge tone="slate" className="whitespace-nowrap">
+                          已停用
+                        </Badge>
                       ) : res.status === "ERROR" ? (
-                        <Badge tone="red">有错误</Badge>
+                        <Badge tone="red" className="whitespace-nowrap">
+                          有错误
+                        </Badge>
                       ) : (
                         <span className="text-xs text-ink/40">—</span>
                       )}
