@@ -427,13 +427,20 @@ describe("Capital Strategy Engine", () => {
     ]);
   });
 
-  it("Compares multiple scenarios cleanly and refuses cross-currency ranking", () => {
+  it("Compares multiple scenarios cleanly, sorts #1 first, and refuses cross-currency ranking", () => {
     const example = createDefaultExampleStrategy("2026-12-03");
-    const cmp = compareScenarios(example);
+    // Put the higher-cost scenario first to verify #1 (lower cost) is sorted to index 0.
+    const reversedOrder: Strategy = {
+      ...example,
+      scenarios: [example.scenarios[1], example.scenarios[0]],
+    };
+    const cmp = compareScenarios(reversedOrder);
     expect(cmp.comparable).toBe(true);
     expect(cmp.comparableCurrency).toBe("USD");
     expect(cmp.items).toHaveLength(2);
     expect(cmp.items[0].rank).toBe(1);
+    expect(cmp.items[0].scenarioId).toBe(example.scenarios[0].id);
+    expect(cmp.items[1].rank).toBe(2);
 
     // Change scenario B to stay in CNY so final currencies differ.
     const mixed: Strategy = {

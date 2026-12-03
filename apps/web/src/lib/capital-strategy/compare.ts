@@ -70,9 +70,18 @@ export function compareScenarios(strategy: Strategy): StrategyComparisonResult {
     return bal ? new Decimal(bal.total) : new Decimal(0);
   };
 
-  const sortedValid = [...validEnabled].sort((a, b) =>
-    getMetricValue(b).comparedTo(getMetricValue(a)),
-  );
+  const sortedValid = [...validEnabled].sort((a, b) => {
+    const primary = getMetricValue(b).comparedTo(getMetricValue(a));
+    if (primary !== 0) return primary;
+    if (
+      a.result.capitalCost.currency === b.result.capitalCost.currency
+    ) {
+      return new Decimal(a.result.capitalCost.amount).comparedTo(
+        new Decimal(b.result.capitalCost.amount),
+      );
+    }
+    return 0;
+  });
   const bestValue = getMetricValue(sortedValid[0]);
 
   const rankMap = new Map<string, { rank: number; diff: string }>();
@@ -85,15 +94,22 @@ export function compareScenarios(strategy: Strategy): StrategyComparisonResult {
     });
   });
 
-  const enriched = executed.map((item) => {
-    const ranked = rankMap.get(item.scenarioId);
-    if (!ranked) return item;
-    return {
-      ...item,
-      rank: ranked.rank,
-      diffFromBest: ranked.diff,
-    };
-  });
+  const enriched = executed
+    .map((item) => {
+      const ranked = rankMap.get(item.scenarioId);
+      if (!ranked) return item;
+      return {
+        ...item,
+        rank: ranked.rank,
+        diffFromBest: ranked.diff,
+      };
+    })
+    .sort((a, b) => {
+      if (a.rank !== null && b.rank !== null) return a.rank - b.rank;
+      if (a.rank !== null) return -1;
+      if (b.rank !== null) return 1;
+      return 0;
+    });
 
   return {
     comparable: true,
