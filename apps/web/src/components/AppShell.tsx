@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
   BarChart3,
+  FlaskConical,
   LayoutDashboard,
   LogOut,
   Scale,
@@ -11,7 +12,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { authApi } from "../api/endpoints";
 import { useAuth } from "../store/auth";
@@ -30,12 +31,13 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/transfers", label: "转账", icon: ArrowLeftRight },
   { to: "/categories", label: "分类", icon: Tags },
   { to: "/assets", label: "资产负债", icon: Scale },
+  { to: "/capital-strategy", label: "策略实验室", icon: FlaskConical },
   { to: "/statistics", label: "统计", icon: BarChart3 },
   { to: "/imports", label: "导入", icon: Upload },
   { to: "/settings", label: "设置", icon: Settings },
 ];
 
-export function AppShell() {
+export function AppShell({ children }: { children?: ReactNode } = {}) {
   const navigate = useNavigate();
   const user = useAuth((state) => state.user);
   const household = useAuth((state) => state.household);
@@ -131,7 +133,7 @@ export function AppShell() {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
       </div>
     </div>

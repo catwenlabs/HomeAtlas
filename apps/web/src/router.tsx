@@ -11,6 +11,7 @@ import { AppShell } from "./components/AppShell";
 import { Button, Card } from "./components/ui";
 import { AccountsPage } from "./pages/AccountsPage";
 import { AssetsPage } from "./pages/AssetsPage";
+import { CapitalStrategyPage } from "./pages/CapitalStrategyPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ImportsPage } from "./pages/ImportsPage";
@@ -128,6 +129,12 @@ const statisticsRoute = createRoute({
   component: StatisticsPage,
 });
 
+const capitalStrategyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/capital-strategy",
+  component: CapitalStrategyStandaloneOrShell,
+});
+
 const importsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/imports",
@@ -143,6 +150,7 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
+  capitalStrategyRoute,
   appRoute.addChildren([
     dashboardRoute,
     transactionsRoute,
@@ -166,6 +174,40 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+}
+
+function CapitalStrategyStandaloneOrShell() {
+  const token = useAuth((state) => state.token);
+  if (token) {
+    return (
+      <AppShell>
+        <CapitalStrategyPage />
+      </AppShell>
+    );
+  }
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="border-b border-ink/8 bg-white/80 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6 lg:px-10">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary-600 text-xs font-semibold text-white">
+              HA
+            </span>
+            <span className="text-sm font-semibold text-ink">HomeAtlas · 资金策略实验室</span>
+          </div>
+          <Link
+            to="/login"
+            className="rounded-xl border border-ink/15 bg-white px-3 py-1.5 text-xs font-medium text-ink/70 transition hover:border-primary-400 hover:text-primary-700"
+          >
+            登录完整版
+          </Link>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <CapitalStrategyPage />
+      </main>
+    </div>
+  );
 }
 
 function RouteError({ error }: { error: unknown }) {
