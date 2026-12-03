@@ -43,6 +43,8 @@ interface CapitalStrategyState {
   moveNode: (nodeId: string, direction: "up" | "down") => void;
 
   importStrategies: (incoming: Strategy[]) => void;
+  hydrateFromServer: (serverStrategies: Strategy[]) => void;
+  replaceStrategyId: (oldId: string, newId: string) => void;
   resetToExample: () => void;
 }
 
@@ -335,6 +337,34 @@ export const useCapitalStrategyStore = create<CapitalStrategyState>()(
           activeStrategyId: first.id,
           activeScenarioId: firstScenario?.id ?? "",
           selectedNodeId: firstScenario?.capital.id ?? null,
+        }));
+      },
+
+      hydrateFromServer: (serverStrategies) => {
+        if (serverStrategies.length === 0) return;
+        set((state) => {
+          const existingActive = serverStrategies.find((s) => s.id === state.activeStrategyId);
+          const nextStrategy = existingActive ?? serverStrategies[0];
+          const existingScenario = nextStrategy.scenarios.find(
+            (sc) => sc.id === state.activeScenarioId,
+          );
+          const nextScenario = existingScenario ?? nextStrategy.scenarios[0];
+          return {
+            strategies: serverStrategies,
+            activeStrategyId: nextStrategy.id,
+            activeScenarioId: nextScenario?.id ?? "",
+            selectedNodeId: nextScenario?.capital.id ?? null,
+          };
+        });
+      },
+
+      replaceStrategyId: (oldId, newId) => {
+        set((state) => ({
+          strategies: state.strategies.map((s) =>
+            s.id === oldId ? { ...s, id: newId } : s,
+          ),
+          activeStrategyId:
+            state.activeStrategyId === oldId ? newId : state.activeStrategyId,
         }));
       },
 

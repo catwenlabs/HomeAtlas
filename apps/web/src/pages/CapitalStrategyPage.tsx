@@ -1,4 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import {
+  Cloud,
+  CloudOff,
   Copy,
   Download,
   GitCompare,
@@ -9,13 +12,15 @@ import {
   Upload,
   Workflow,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { capitalStrategiesApi, currenciesApi } from "../api/endpoints";
 import { CompareView } from "../components/capital-strategy/CompareView";
 import { NodeInspector } from "../components/capital-strategy/NodeInspector";
 import { PathEditor } from "../components/capital-strategy/PathEditor";
 import { SettlementSummary } from "../components/capital-strategy/SettlementSummary";
 import {
+  Badge,
   Button,
   Card,
   ErrorBanner,
@@ -27,18 +32,20 @@ import {
   SuccessBanner,
   Textarea,
 } from "../components/ui";
-import { useQuery } from "@tanstack/react-query";
-import { currenciesApi } from "../api/endpoints";
 import {
   BUILTIN_CURRENCIES,
   compareScenarios,
   executeScenario,
   makeId,
+  type Scenario,
   type Strategy,
 } from "../lib/capital-strategy";
 import { cn } from "../lib/utils";
 import { useAuth } from "../store/auth";
 import { useCapitalStrategyStore } from "../store/capitalStrategy";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ViewMode = "editor" | "compare";
 
@@ -65,16 +72,63 @@ export function CapitalStrategyPage() {
     deleteNode,
     moveNode,
     importStrategies,
+    hydrateFromServer,
+    replaceStrategyId,
     resetToExample,
   } = useCapitalStrategyStore();
 
   const hasToken = useAuth((state) => Boolean(state.token));
+  const [syncState, setSyncState] = useState<"local" | "saving" | "saved" | "error">(
+    hasToken ? "saved" : "local",
+  );
+  const hydratedRef = useRef(false);
+  const lastSavedSignatureRef = useRef<string>("");
+
   const currenciesQuery = useQuery({
     queryKey: ["currencies"],
     queryFn: currenciesApi.list,
     select: (page) => page.items,
     enabled: hasToken,
   });
+
+  // Load persisted strategies from backend when logged in.
+  useEffect(() => {
+    if (!hasToken) {
+      setSyncState("local");
+      return;
+    }
+    let cancelled = false;
+    capitalStrategiesApi
+      .list()
+      .then((page) => {
+        if (cancelled) return;
+        const mapped: Strategy[] = page.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          description: item.description ?? "",
+          createdAt: item.created_at,
+          updatedAt: item.updated_at,
+          scenarios: (item.scenarios ?? []) as Scenario[],
+        }));
+        if (mapped.length > 0) {
+          hydrateFromServer(mapped);
+          lastSavedSignatureRef.current = JSON.stringify({
+            id: mapped[0].id,
+            name: mapped[0].name,
+            description: mapped[0].description ?? "",
+            scenarios: mapped[0].scenarios,
+          });
+        }
+        hydratedRef.current = true;
+        setSyncState("saved");
+      })
+      .catch(() => {
+        if (!cancelled) setSyncState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasToken, hydrateFromServer]);
   const currencyOptions = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of BUILTIN_CURRENCIES) {
@@ -101,6 +155,40 @@ export function CapitalStrategyPage() {
   const activeScenario =
     activeStrategy.scenarios.find((sc) => sc.id === activeScenarioId) ??
     activeStrategy.scenarios[0];
+
+  // Auto-save active strategy to backend (debounced) when logged in.
+  useEffect(() => {
+    if (!hasToken || !hydratedRef.current) return;
+    const payload = {
+      name: activeStrategy.name,
+      description: activeStrategy.description ?? "",
+      scenarios: activeStrategy.scenarios,
+    };
+    const signature = JSON.stringify({ id: activeStrategy.id, ...payload });
+    if (signature === lastSavedSignatureRef.current) return;
+
+    setSyncState("saving");
+    const timer = window.setTimeout(() => {
+      const isServerUuid = UUID_RE.test(activeStrategy.id);
+      const req = isServerUuid
+        ? capitalStrategiesApi.update(activeStrategy.id, payload)
+        : capitalStrategiesApi.create(payload);
+
+      req
+        .then((saved) => {
+          if (!isServerUuid) {
+            replaceStrategyId(activeStrategy.id, saved.id);
+          }
+          lastSavedSignatureRef.current = JSON.stringify({ id: saved.id, ...payload });
+          setSyncState("saved");
+        })
+        .catch(() => {
+          setSyncState("error");
+        });
+    }, 600);
+
+    return () => window.clearTimeout(timer);
+  }, [hasToken, activeStrategy, replaceStrategyId]);
 
   const execution = useMemo(
     () => executeScenario(activeScenario),
@@ -201,7 +289,28 @@ export function CapitalStrategyPage() {
         title="资金策略实验室"
         description="自由编排多跳换汇与串联定期存款路径，按天计算年化资金成本，多方案并排对比。"
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {syncState === "local" ? (
+              <Badge tone="slate" className="gap-1">
+                <CloudOff className="h-3 w-3" />
+                本地存储
+              </Badge>
+            ) : syncState === "saving" ? (
+              <Badge tone="blue" className="gap-1">
+                <Cloud className="h-3 w-3" />
+                保存中…
+              </Badge>
+            ) : syncState === "error" ? (
+              <Badge tone="amber" className="gap-1">
+                <CloudOff className="h-3 w-3" />
+                云端同步失败
+              </Badge>
+            ) : (
+              <Badge tone="green" className="gap-1">
+                <Cloud className="h-3 w-3" />
+                已云端保存
+              </Badge>
+            )}
             <Button variant="outline" className="h-9 px-3 text-xs" onClick={handleExportJson}>
               <Download className="h-3.5 w-3.5" />
               导出 JSON
@@ -264,7 +373,13 @@ export function CapitalStrategyPage() {
             <Button
               variant="ghost"
               className="h-9 px-2.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={() => deleteStrategy(activeStrategy.id)}
+              onClick={() => {
+                const targetId = activeStrategy.id;
+                deleteStrategy(targetId);
+                if (hasToken && UUID_RE.test(targetId)) {
+                  void capitalStrategiesApi.remove(targetId).catch(() => {});
+                }
+              }}
               title="删除当前策略"
             >
               <Trash2 className="h-3.5 w-3.5" />

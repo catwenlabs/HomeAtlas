@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from app.modules.accounts.router import router as accounts_router
 from app.modules.assets.router import router as assets_router
 from app.modules.auth.router import router as auth_router
+from app.modules.capital_strategy.router import router as capital_strategy_router
 from app.modules.categories.router import router as categories_router
 from app.modules.currencies.router import router as currencies_router
 from app.modules.exchange_rates.router import router as exchange_rates_router
@@ -42,6 +43,7 @@ api_router.include_router(exchange_rates_router)
 api_router.include_router(assets_router)
 api_router.include_router(investments_router)
 api_router.include_router(loans_router)
+api_router.include_router(capital_strategy_router)
 api_router.include_router(ledger_router)
 api_router.include_router(reports_router)
 api_router.include_router(market_router)

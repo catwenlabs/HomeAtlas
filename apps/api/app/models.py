@@ -4,6 +4,7 @@ from app.modules.accounts.models import Account, AccountBalance
 from app.modules.assets.models import NetWorthSnapshot
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User
+from app.modules.capital_strategy.models import CapitalStrategy
 from app.modules.categories.models import Category
 from app.modules.currencies.models import Currency
 from app.modules.exchange_rates.models import ExchangeRate
@@ -26,6 +27,7 @@ __all__ = [
     "Account",
     "AccountBalance",
     "AuditLog",
+    "CapitalStrategy",
     "Category",
     "Currency",
     "ExchangeRate",

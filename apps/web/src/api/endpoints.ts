@@ -456,6 +456,29 @@ export const marketApi = {
     get<{ items: Quote[] }>("/market/quotes", { symbols: symbols.join(",") }),
 };
 
+export interface CapitalStrategyRecord {
+  id: string;
+  household_id: string;
+  name: string;
+  description: string | null;
+  scenarios: unknown[];
+  created_at: string;
+  updated_at: string;
+}
+
+export const capitalStrategiesApi = {
+  list: (params?: { page?: number; page_size?: number }) =>
+    get<Page<CapitalStrategyRecord>>("/capital-strategies", { page_size: 100, ...params }),
+  get: (id: string) => get<CapitalStrategyRecord>(`/capital-strategies/${id}`),
+  create: (payload: { name: string; description?: string | null; scenarios: unknown[] }) =>
+    post<CapitalStrategyRecord>("/capital-strategies", payload),
+  update: (
+    id: string,
+    payload: { name?: string; description?: string | null; scenarios?: unknown[] },
+  ) => put<CapitalStrategyRecord>(`/capital-strategies/${id}`, payload),
+  remove: (id: string) => remove(`/capital-strategies/${id}`),
+};
+
 export interface InvestmentInput {
   name: string;
   investment_type: Investment["investment_type"];

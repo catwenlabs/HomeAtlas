@@ -1,0 +1,1 @@
+"""Capital strategy lab module."""
