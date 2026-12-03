@@ -58,6 +58,9 @@ jobs:
       - name: Type check
         run: mypy app
 
+      - name: Migrate
+        run: python -m alembic upgrade head
+
       - name: Test
         run: pytest
 
@@ -80,6 +83,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
