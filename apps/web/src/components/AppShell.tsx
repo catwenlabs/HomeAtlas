@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -12,7 +12,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { authApi } from "../api/endpoints";
 import { useAuth } from "../store/auth";
@@ -37,12 +37,19 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/settings", label: "设置", icon: Settings },
 ];
 
-export function AppShell({ children }: { children?: ReactNode } = {}) {
+export function AppShell() {
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const user = useAuth((state) => state.user);
   const household = useAuth((state) => state.household);
   const clear = useAuth((state) => state.clear);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const currentNav =
+    NAV_ITEMS.find((item) =>
+      item.to === "/" ? pathname === "/" : pathname.startsWith(item.to),
+    ) ?? NAV_ITEMS[0];
+  const CurrentIcon = currentNav.icon;
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -58,50 +65,72 @@ export function AppShell({ children }: { children?: ReactNode } = {}) {
   }
 
   return (
-    <div className="min-h-full lg:flex">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-ink/8 bg-white/70 px-4 py-6 backdrop-blur lg:flex">
-        <Link to="/" className="mb-8 flex items-center gap-3 px-2">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary-600 text-base font-semibold text-white">
-            HA
-          </span>
-          <span>
-            <span className="block text-sm font-semibold tracking-tight text-ink">HomeAtlas</span>
-            <span className="block text-xs text-ink/45">家庭财务全景</span>
-          </span>
-        </Link>
-        <nav className="flex flex-1 flex-col gap-1">
+    <div className="flex h-screen flex-col overflow-hidden lg:flex-row">
+      {/* Fixed left sidebar with internal nav scrolling */}
+      <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-ink/8 bg-white/75 backdrop-blur lg:flex">
+        <div className="shrink-0 border-b border-ink/8 px-5 py-4">
+          <Link to="/" className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-primary-600 text-sm font-semibold text-white">
+              HA
+            </span>
+            <span>
+              <span className="block text-sm font-semibold tracking-tight text-ink">HomeAtlas</span>
+              <span className="block text-xs text-ink/45">家庭财务全景</span>
+            </span>
+          </Link>
+        </div>
+
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               activeOptions={{ exact: item.to === "/" }}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink/60 transition hover:bg-ink/5 hover:text-ink"
+              className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink/60 transition hover:bg-ink/5 hover:text-ink"
               activeProps={{ className: "bg-primary-50 text-primary-800 font-medium" }}
             >
-              <item.icon className="h-4 w-4" />
+              <item.icon className="h-4 w-4 shrink-0" />
               {item.label}
             </Link>
           ))}
         </nav>
-        <div className="mt-6 rounded-2xl border border-ink/8 bg-canvas/60 p-3">
-          <p className="truncate text-sm font-medium text-ink">{household?.name ?? "家庭"}</p>
-          <p className="mt-0.5 text-xs text-ink/45">
-            {user?.display_name ?? user?.username} · {user?.role === "owner" ? "管理员" : "成员"}
-          </p>
-          <Button
-            variant="ghost"
-            className="mt-2 h-9 w-full justify-start px-2 text-xs"
-            onClick={handleLogout}
-            disabled={loggingOut}
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            {loggingOut ? "退出中…" : "退出登录"}
-          </Button>
+
+        <div className="shrink-0 border-t border-ink/8 p-3">
+          <div className="rounded-2xl border border-ink/8 bg-canvas/60 p-3">
+            <p className="truncate text-sm font-medium text-ink">{household?.name ?? "家庭"}</p>
+            <p className="mt-0.5 text-xs text-ink/45">
+              {user?.display_name ?? user?.username} · {user?.role === "owner" ? "管理员" : "成员"}
+            </p>
+            <Button
+              variant="ghost"
+              className="mt-2 h-9 w-full justify-start px-2 text-xs"
+              onClick={handleLogout}
+              disabled={loggingOut}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              {loggingOut ? "退出中…" : "退出登录"}
+            </Button>
+          </div>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-ink/8 bg-canvas/85 backdrop-blur lg:hidden">
+      {/* Right pane: fixed top bar + internally scrollable content */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Desktop fixed top bar */}
+        <header className="hidden h-14 shrink-0 items-center justify-between border-b border-ink/8 bg-white/70 px-8 backdrop-blur lg:flex">
+          <div className="flex items-center gap-2.5 text-sm font-semibold text-ink">
+            <CurrentIcon className="h-4 w-4 text-primary-600" />
+            <span>{currentNav.label}</span>
+          </div>
+          <div className="flex items-center gap-3 text-xs text-ink/55">
+            <span>{household?.name ?? "家庭"}</span>
+            <span className="text-ink/20">·</span>
+            <span>{user?.display_name ?? user?.username}</span>
+          </div>
+        </header>
+
+        {/* Mobile fixed top bar */}
+        <header className="shrink-0 border-b border-ink/8 bg-canvas/85 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <Link to="/" className="flex items-center gap-2">
               <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary-600 text-xs font-semibold text-white">
@@ -132,8 +161,10 @@ export function AppShell({ children }: { children?: ReactNode } = {}) {
           </nav>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-          {children ?? <Outlet />}
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>
