@@ -3,10 +3,10 @@
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.audit.models import AuditLog
 from app.modules.capital_strategy.schemas import CapitalStrategyCreate
@@ -92,9 +92,9 @@ def test_capital_strategy_schema_rejects_invalid_node_type() -> None:
 
 
 async def test_capital_strategy_crud_and_audit(
+    db_app: FastAPI,
     db_client: AsyncClient,
     household_headers: dict[str, str],
-    db_session: AsyncSession,
 ) -> None:
     create_resp = await db_client.post(
         "/api/v1/capital-strategies",
@@ -146,17 +146,18 @@ async def test_capital_strategy_crud_and_audit(
     assert missing_resp.status_code == 404
     assert missing_resp.json()["error_code"] == "CAPITAL_STRATEGY_NOT_FOUND"
 
-    audits = (
-        (
-            await db_session.execute(
-                select(AuditLog)
-                .where(AuditLog.entity_type == "capital_strategy")
-                .order_by(AuditLog.created_at)
+    async with db_app.state.db_session_factory() as session:
+        audits = (
+            (
+                await session.execute(
+                    select(AuditLog)
+                    .where(AuditLog.entity_type == "capital_strategy")
+                    .order_by(AuditLog.created_at)
+                )
             )
+            .scalars()
+            .all()
         )
-        .scalars()
-        .all()
-    )
     assert [a.action for a in audits] == [
         "capital_strategy.create",
         "capital_strategy.update",
