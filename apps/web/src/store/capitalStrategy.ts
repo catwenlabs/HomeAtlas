@@ -22,6 +22,7 @@ interface CapitalStrategyState {
 
   selectStrategy: (strategyId: string) => void;
   createStrategy: (name: string, description?: string) => void;
+  addServerStrategy: (strategy: Strategy) => void;
   updateStrategy: (strategyId: string, patch: Partial<Pick<Strategy, "name" | "description">>) => void;
   deleteStrategy: (strategyId: string) => void;
 
@@ -118,6 +119,16 @@ export const useCapitalStrategyStore = create<CapitalStrategyState>()(
           activeStrategyId: strategy.id,
           activeScenarioId: scenario.id,
           selectedNodeId: scenario.capital.id,
+        }));
+      },
+
+      addServerStrategy: (strategy) => {
+        const firstScenario = strategy.scenarios[0];
+        set((state) => ({
+          strategies: [strategy, ...state.strategies.filter((s) => s.id !== strategy.id)],
+          activeStrategyId: strategy.id,
+          activeScenarioId: firstScenario?.id ?? "",
+          selectedNodeId: firstScenario?.capital.id ?? null,
         }));
       },
 

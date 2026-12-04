@@ -38,17 +38,55 @@ import {
 import {
   BUILTIN_CURRENCIES,
   compareScenarios,
+  createBlankScenario,
   executeScenario,
   makeId,
+  todayIso,
   type Scenario,
   type Strategy,
 } from "../lib/capital-strategy";
-import { cn } from "../lib/utils";
+import { cn, errorMessage } from "../lib/utils";
 import { useAuth } from "../store/auth";
 import { useCapitalStrategyStore } from "../store/capitalStrategy";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function strategySignature(strategy: {
+  id: string;
+  name: string;
+  description?: string | null;
+  scenarios: Scenario[];
+}): string {
+  return JSON.stringify({
+    id: strategy.id,
+    name: strategy.name,
+    description: strategy.description ?? "",
+    scenarios: strategy.scenarios,
+  });
+}
+
+function flushStrategyKeepalive(strategy: Strategy, token: string | null): void {
+  if (!token) return;
+  const isUuid = UUID_RE.test(strategy.id);
+  const url = isUuid
+    ? `/api/v1/capital-strategies/${strategy.id}`
+    : "/api/v1/capital-strategies";
+  const body = JSON.stringify({
+    name: strategy.name,
+    description: strategy.description ?? "",
+    scenarios: strategy.scenarios,
+  });
+  void fetch(url, {
+    method: isUuid ? "PUT" : "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body,
+    keepalive: true,
+  });
+}
 
 type ViewMode = "editor" | "compare";
 
@@ -60,6 +98,7 @@ export function CapitalStrategyPage() {
     selectedNodeId,
     selectStrategy,
     createStrategy,
+    addServerStrategy,
     updateStrategy,
     deleteStrategy,
     selectScenario,
@@ -81,14 +120,17 @@ export function CapitalStrategyPage() {
     resetToExample,
   } = useCapitalStrategyStore();
 
-  const hasToken = useAuth((state) => Boolean(state.token));
-  const [syncState, setSyncState] = useState<"local" | "unsaved" | "saving" | "saved" | "error">(
-    hasToken ? "unsaved" : "local",
+  const token = useAuth((state) => state.token);
+  const hasToken = Boolean(token);
+  const [syncState, setSyncState] = useState<"local" | "loading" | "unsaved" | "saving" | "saved" | "error">(
+    hasToken ? "loading" : "local",
   );
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(!hasToken);
   const [draggingScenarioId, setDraggingScenarioId] = useState<string | null>(null);
   const [dragOverScenarioId, setDragOverScenarioId] = useState<string | null>(null);
-  const hydratedRef = useRef(false);
-  const lastSavedSignatureRef = useRef<string>("");
+  const savedSignaturesRef = useRef<Map<string, string>>(new Map());
+  const hydratedOnceRef = useRef(false);
 
   const currenciesQuery = useQuery({
     queryKey: ["currencies"],
@@ -97,46 +139,60 @@ export function CapitalStrategyPage() {
     enabled: hasToken,
   });
 
-  // Load persisted strategies from backend when logged in.
+  const serverStrategiesQuery = useQuery({
+    queryKey: ["capital-strategies"],
+    queryFn: () => capitalStrategiesApi.list(),
+    enabled: hasToken,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
+  // Hydrate store once when server list loads (immune to StrictMode double-effect races).
   useEffect(() => {
     if (!hasToken) {
       setSyncState("local");
+      setIsHydrated(true);
       return;
     }
-    let cancelled = false;
-    capitalStrategiesApi
-      .list()
-      .then((page) => {
-        if (cancelled) return;
-        const mapped: Strategy[] = page.items.map((item) => ({
-          id: item.id,
-          name: item.name,
-          description: item.description ?? "",
-          createdAt: item.created_at,
-          updatedAt: item.updated_at,
-          scenarios: (item.scenarios ?? []) as Scenario[],
-        }));
-        if (mapped.length > 0) {
-          hydrateFromServer(mapped);
-          lastSavedSignatureRef.current = JSON.stringify({
-            id: mapped[0].id,
-            name: mapped[0].name,
-            description: mapped[0].description ?? "",
-            scenarios: mapped[0].scenarios,
-          });
-          setSyncState("saved");
-        } else {
-          setSyncState("unsaved");
-        }
-        hydratedRef.current = true;
-      })
-      .catch(() => {
-        if (!cancelled) setSyncState("error");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [hasToken, hydrateFromServer]);
+    if (serverStrategiesQuery.isError) {
+      setSyncState("error");
+      setSyncError(errorMessage(serverStrategiesQuery.error));
+      return;
+    }
+    if (!serverStrategiesQuery.isSuccess || hydratedOnceRef.current) return;
+
+    hydratedOnceRef.current = true;
+    const mapped: Strategy[] = serverStrategiesQuery.data.items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      description: item.description ?? "",
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+      scenarios: (item.scenarios ?? []) as Scenario[],
+    }));
+
+    const sigMap = new Map<string, string>();
+    for (const s of mapped) {
+      sigMap.set(s.id, strategySignature(s));
+    }
+    savedSignaturesRef.current = sigMap;
+
+    if (mapped.length > 0) {
+      hydrateFromServer(mapped);
+      setSyncState("saved");
+    } else {
+      setSyncState("unsaved");
+    }
+    setSyncError(null);
+    setIsHydrated(true);
+  }, [
+    hasToken,
+    serverStrategiesQuery.isSuccess,
+    serverStrategiesQuery.isError,
+    serverStrategiesQuery.data,
+    serverStrategiesQuery.error,
+    hydrateFromServer,
+  ]);
   const currencyOptions = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of BUILTIN_CURRENCIES) {
@@ -173,6 +229,7 @@ export function CapitalStrategyPage() {
         scenarios: strategyToSave.scenarios,
       };
       setSyncState("saving");
+      setSyncError(null);
       try {
         const isServerUuid = UUID_RE.test(strategyToSave.id);
         const saved = isServerUuid
@@ -182,10 +239,14 @@ export function CapitalStrategyPage() {
         if (!isServerUuid) {
           replaceStrategyId(strategyToSave.id, saved.id);
         }
-        lastSavedSignatureRef.current = JSON.stringify({ id: saved.id, ...payload });
+        savedSignaturesRef.current.set(
+          saved.id,
+          strategySignature({ id: saved.id, ...payload }),
+        );
         setSyncState("saved");
-      } catch {
+      } catch (err) {
         setSyncState("error");
+        setSyncError(errorMessage(err));
       }
     },
     [hasToken, replaceStrategyId],
@@ -194,21 +255,32 @@ export function CapitalStrategyPage() {
   const pendingSaveRef = useRef<Strategy | null>(null);
   const saveFnRef = useRef(saveActiveStrategyToServer);
   saveFnRef.current = saveActiveStrategyToServer;
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
 
-  // Flush any pending debounced edit when leaving the page so quick navigation never drops edits.
+  // Flush pending edits with keepalive on page unload/refresh or route unmount.
   useEffect(() => {
-    return () => {
+    const handleBeforeUnload = () => {
       if (pendingSaveRef.current) {
         const toFlush = pendingSaveRef.current;
         pendingSaveRef.current = null;
-        void saveFnRef.current(toFlush);
+        flushStrategyKeepalive(toFlush, tokenRef.current);
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      if (pendingSaveRef.current) {
+        const toFlush = pendingSaveRef.current;
+        pendingSaveRef.current = null;
+        flushStrategyKeepalive(toFlush, tokenRef.current);
       }
     };
   }, []);
 
-  // Auto-save active strategy to backend: immediate POST for brand-new strategies, 600ms debounce for edits.
+  // Auto-save active strategy to backend: immediate POST for brand-new strategies, 400ms debounce for edits.
   useEffect(() => {
-    if (!hasToken || !hydratedRef.current) return;
+    if (!hasToken || !isHydrated) return;
 
     // If switching away from another strategy with unsaved edits, flush it immediately.
     if (pendingSaveRef.current && pendingSaveRef.current.id !== activeStrategy.id) {
@@ -217,13 +289,10 @@ export function CapitalStrategyPage() {
       void saveFnRef.current(prev);
     }
 
-    const payload = {
-      name: activeStrategy.name,
-      description: activeStrategy.description ?? "",
-      scenarios: activeStrategy.scenarios,
-    };
-    const signature = JSON.stringify({ id: activeStrategy.id, ...payload });
-    if (signature === lastSavedSignatureRef.current) return;
+    const signature = strategySignature(activeStrategy);
+    if (savedSignaturesRef.current.get(activeStrategy.id) === signature) {
+      return;
+    }
 
     if (!UUID_RE.test(activeStrategy.id)) {
       pendingSaveRef.current = null;
@@ -239,10 +308,10 @@ export function CapitalStrategyPage() {
         pendingSaveRef.current = null;
         void saveFnRef.current(current);
       }
-    }, 600);
+    }, 400);
 
     return () => window.clearTimeout(timer);
-  }, [hasToken, activeStrategy]);
+  }, [hasToken, isHydrated, activeStrategy]);
 
   const execution = useMemo(
     () => executeScenario(activeScenario),
@@ -265,14 +334,45 @@ export function CapitalStrategyPage() {
     setStrategyModal("edit");
   }
 
-  function handleSaveStrategyModal() {
-    if (!strategyNameDraft.trim()) return;
+  async function handleSaveStrategyModal() {
+    const trimmedName = strategyNameDraft.trim();
+    const trimmedDesc = strategyDescDraft.trim();
+    if (!trimmedName) return;
+
     if (strategyModal === "create") {
-      createStrategy(strategyNameDraft, strategyDescDraft);
+      if (hasToken) {
+        setSyncState("saving");
+        setSyncError(null);
+        try {
+          const initialScenario = createBlankScenario("方案 A", todayIso());
+          const saved = await capitalStrategiesApi.create({
+            name: trimmedName,
+            description: trimmedDesc,
+            scenarios: [initialScenario],
+          });
+          const created: Strategy = {
+            id: saved.id,
+            name: saved.name,
+            description: saved.description ?? "",
+            createdAt: saved.created_at,
+            updatedAt: saved.updated_at,
+            scenarios: (saved.scenarios ?? []) as Scenario[],
+          };
+          savedSignaturesRef.current.set(created.id, strategySignature(created));
+          addServerStrategy(created);
+          setSyncState("saved");
+        } catch (err) {
+          setSyncState("error");
+          setSyncError(errorMessage(err));
+          return;
+        }
+      } else {
+        createStrategy(trimmedName, trimmedDesc);
+      }
     } else if (strategyModal === "edit") {
       updateStrategy(activeStrategy.id, {
-        name: strategyNameDraft.trim(),
-        description: strategyDescDraft.trim(),
+        name: trimmedName,
+        description: trimmedDesc,
       });
     }
     setStrategyModal(null);
@@ -349,6 +449,11 @@ export function CapitalStrategyPage() {
                 <CloudOff className="h-3 w-3" />
                 本地存储
               </Badge>
+            ) : syncState === "loading" ? (
+              <Badge tone="slate" className="gap-1">
+                <Cloud className="h-3 w-3" />
+                加载中…
+              </Badge>
             ) : syncState === "saving" ? (
               <Badge tone="blue" className="gap-1">
                 <Cloud className="h-3 w-3" />
@@ -360,10 +465,14 @@ export function CapitalStrategyPage() {
                 待同步
               </Badge>
             ) : syncState === "error" ? (
-              <Badge tone="red" className="gap-1">
-                <CloudOff className="h-3 w-3" />
-                云端同步失败
-              </Badge>
+              <Button
+                variant="danger"
+                className="h-8 px-3 text-xs"
+                onClick={() => void saveActiveStrategyToServer(activeStrategy)}
+              >
+                <CloudOff className="h-3.5 w-3.5" />
+                保存失败 · 点此重试
+              </Button>
             ) : (
               <Badge tone="green" className="gap-1">
                 <Cloud className="h-3 w-3" />
@@ -397,6 +506,7 @@ export function CapitalStrategyPage() {
         }
       />
 
+      {syncError ? <ErrorBanner message={`云端保存失败：${syncError}`} /> : null}
       {banner ? (
         banner.type === "success" ? (
           <SuccessBanner message={banner.text} />
@@ -730,7 +840,7 @@ export function CapitalStrategyPage() {
             <Button variant="ghost" onClick={() => setStrategyModal(null)}>
               取消
             </Button>
-            <Button variant="primary" onClick={handleSaveStrategyModal}>
+            <Button variant="primary" onClick={() => void handleSaveStrategyModal()}>
               保存
             </Button>
           </div>

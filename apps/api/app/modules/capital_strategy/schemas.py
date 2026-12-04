@@ -25,11 +25,11 @@ class CapitalNodeSchema(BaseModel):
 
     id: str = Field(min_length=1, max_length=64)
     type: Literal["CAPITAL"] = "CAPITAL"
-    name: str = Field(min_length=1, max_length=120)
-    amount: str = Field(min_length=1, max_length=40)
+    name: str = Field(default="", max_length=120)
+    amount: str = Field(default="", max_length=40)
     currency: str = Field(min_length=3, max_length=3)
     annual_cost_rate_percent: str = Field(default="0", alias="annualCostRatePercent")
-    start_date: str = Field(alias="startDate")
+    start_date: str = Field(default="", alias="startDate")
     day_count_convention: CapitalDayCount = Field(default="ACT_365", alias="dayCountConvention")
     note: str | None = Field(default=None, max_length=500)
 
@@ -39,13 +39,13 @@ class ExchangeNodeSchema(BaseModel):
 
     id: str = Field(min_length=1, max_length=64)
     type: Literal["EXCHANGE"] = "EXCHANGE"
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(default="", max_length=120)
     bank_name: str | None = Field(default=None, max_length=100, alias="bankName")
     enabled: bool = True
     source_currency: str = Field(min_length=3, max_length=3, alias="sourceCurrency")
     target_currency: str = Field(min_length=3, max_length=3, alias="targetCurrency")
     input_amount: str | None = Field(default=None, alias="inputAmount")
-    rate: str = Field(min_length=1, max_length=40)
+    rate: str = Field(default="", max_length=40)
     rate_direction: RateDirection = Field(default="SOURCE_TO_TARGET", alias="rateDirection")
     fee_type: FeeType = Field(default="NONE", alias="feeType")
     fee_value: str = Field(default="0", alias="feeValue")
@@ -61,12 +61,12 @@ class DepositNodeSchema(BaseModel):
 
     id: str = Field(min_length=1, max_length=64)
     type: Literal["DEPOSIT"] = "DEPOSIT"
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(default="", max_length=120)
     bank_name: str | None = Field(default=None, max_length=100, alias="bankName")
     enabled: bool = True
     currency: str = Field(min_length=3, max_length=3)
     principal_amount: str | None = Field(default=None, alias="principalAmount")
-    annual_rate_percent: str = Field(alias="annualRatePercent")
+    annual_rate_percent: str = Field(default="0", alias="annualRatePercent")
     duration_preset: DepositDurationPreset = Field(alias="durationPreset")
     custom_days: int | None = Field(default=None, alias="customDays")
     custom_maturity_date: str | None = Field(default=None, alias="customMaturityDate")
