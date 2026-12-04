@@ -30,7 +30,9 @@ interface CapitalStrategyState {
   duplicateScenario: (scenarioId: string) => void;
   updateScenario: (
     scenarioId: string,
-    patch: Partial<Pick<Scenario, "name" | "note" | "enabled" | "valuationDateMode" | "fixedValuationDate">>,
+    patch: Partial<
+      Pick<Scenario, "name" | "note" | "enabled" | "locked" | "valuationDateMode" | "fixedValuationDate">
+    >,
   ) => void;
   reorderScenario: (fromId: string, toId: string) => void;
   deleteScenario: (scenarioId: string) => void;
@@ -69,9 +71,11 @@ function mutateActiveScenario(
     return {
       ...strategy,
       updatedAt: now,
-      scenarios: strategy.scenarios.map((scenario) =>
-        scenario.id === state.activeScenarioId ? updater(scenario) : scenario,
-      ),
+      scenarios: strategy.scenarios.map((scenario) => {
+        if (scenario.id !== state.activeScenarioId) return scenario;
+        if (scenario.locked) return scenario;
+        return updater(scenario);
+      }),
     };
   });
   return { strategies };
@@ -187,6 +191,7 @@ export const useCapitalStrategyStore = create<CapitalStrategyState>()(
           ...source,
           id: makeId("scn"),
           name: `${source.name} (副本)`,
+          locked: false,
           capital: { ...source.capital, id: makeId("cap") },
           nodes: source.nodes.map((node) => ({ ...node, id: makeId("node") })),
         };
@@ -210,9 +215,12 @@ export const useCapitalStrategyStore = create<CapitalStrategyState>()(
             return {
               ...s,
               updatedAt: now,
-              scenarios: s.scenarios.map((sc) =>
-                sc.id === scenarioId ? { ...sc, ...patch } : sc,
-              ),
+              scenarios: s.scenarios.map((sc) => {
+                if (sc.id !== scenarioId) return sc;
+                // Only allow changing `locked` itself when a scenario is currently locked.
+                if (sc.locked && patch.locked === undefined) return sc;
+                return { ...sc, ...patch };
+              }),
             };
           }),
         }));
@@ -237,7 +245,8 @@ export const useCapitalStrategyStore = create<CapitalStrategyState>()(
 
       deleteScenario: (scenarioId) => {
         const strategy = get().strategies.find((s) => s.id === get().activeStrategyId);
-        if (!strategy || strategy.scenarios.length <= 1) return;
+        const target = strategy?.scenarios.find((sc) => sc.id === scenarioId);
+        if (!strategy || strategy.scenarios.length <= 1 || target?.locked) return;
         const remaining = strategy.scenarios.filter((sc) => sc.id !== scenarioId);
         const nextScenario =
           get().activeScenarioId === scenarioId
@@ -268,7 +277,7 @@ export const useCapitalStrategyStore = create<CapitalStrategyState>()(
         const state = get();
         const strategy = state.strategies.find((s) => s.id === state.activeStrategyId);
         const scenario = strategy?.scenarios.find((sc) => sc.id === state.activeScenarioId);
-        if (!scenario) return;
+        if (!scenario || scenario.locked) return;
 
         const lastCurrency = inferLastCurrency(scenario);
         const newNode =

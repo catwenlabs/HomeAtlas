@@ -15,12 +15,13 @@ import {
   type Scenario,
   type ScenarioExecutionResult,
 } from "../../lib/capital-strategy";
-import { Button, Card, CardHeader, Field, Input, Select, Textarea } from "../ui";
+import { Badge, Button, Card, CardHeader, Field, Input, Select, Textarea } from "../ui";
 
 interface NodeInspectorProps {
   scenario: Scenario;
   execution: ScenarioExecutionResult;
   selectedNodeId: string | null;
+  locked?: boolean;
   currencyOptions: Array<{ code: string; name: string }>;
   onUpdateCapital: (patch: Partial<Omit<CapitalNode, "id" | "type">>) => void;
   onUpdateNode: (nodeId: string, patch: Partial<OperationNode>) => void;
@@ -41,6 +42,7 @@ export function NodeInspector({
   scenario,
   execution,
   selectedNodeId,
+  locked = false,
   currencyOptions,
   onUpdateCapital,
   onUpdateNode,
@@ -61,8 +63,9 @@ export function NodeInspector({
         <CardHeader
           title="初始本金配置"
           description="所有资金成本均按年化利率按天计费，默认 0% 无成本"
+          action={locked ? <Badge tone="amber">已锁定（只读）</Badge> : undefined}
         />
-        <div className="space-y-4 p-5">
+        <fieldset disabled={locked} className="space-y-4 p-5 disabled:opacity-75">
           <Field label="节点名称">
             <Input
               value={cap.name}
@@ -135,7 +138,7 @@ export function NodeInspector({
               placeholder="可选：资金来源或说明"
             />
           </Field>
-        </div>
+        </fieldset>
       </Card>
     );
   }
@@ -161,8 +164,9 @@ export function NodeInspector({
         <CardHeader
           title="货币兑换配置"
           description={nodeResult ? `执行日期：${nodeResult.startDate}` : undefined}
+          action={locked ? <Badge tone="amber">已锁定（只读）</Badge> : undefined}
         />
-        <div className="space-y-4 p-5">
+        <fieldset disabled={locked} className="space-y-4 p-5 disabled:opacity-75">
           <div className="grid grid-cols-2 gap-3">
             <Field label="节点名称">
               <Input
@@ -301,7 +305,7 @@ export function NodeInspector({
               placeholder="可选：汇率来源或渠道备注"
             />
           </Field>
-        </div>
+        </fieldset>
       </Card>
     );
   }
@@ -317,8 +321,9 @@ export function NodeInspector({
             ? `计息区间：${nodeResult.startDate} → ${nodeResult.endDate}（${nodeResult.durationDays} 天）`
             : undefined
         }
+        action={locked ? <Badge tone="amber">已锁定（只读）</Badge> : undefined}
       />
-      <div className="space-y-4 p-5">
+      <fieldset disabled={locked} className="space-y-4 p-5 disabled:opacity-75">
         <div className="grid grid-cols-2 gap-3">
           <Field label="存款名称">
             <Input
@@ -444,7 +449,7 @@ export function NodeInspector({
             placeholder="可选：银行产品规则备注"
           />
         </Field>
-      </div>
+      </fieldset>
     </Card>
   );
 }

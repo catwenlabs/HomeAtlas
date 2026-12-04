@@ -6,10 +6,12 @@ import {
   Download,
   GitCompare,
   GripVertical,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
   Trash2,
+  Unlock,
   Upload,
   Workflow,
 } from "lucide-react";
@@ -526,6 +528,14 @@ export function CapitalStrategyPage() {
                         isActive ? "text-white/70" : "text-ink/35",
                       )}
                     />
+                    {sc.locked ? (
+                      <Lock
+                        className={cn(
+                          "h-3 w-3 shrink-0",
+                          isActive ? "text-amber-200" : "text-amber-600",
+                        )}
+                      />
+                    ) : null}
                     <span>
                       {sc.name}
                       {!sc.enabled ? "（已停用）" : ""}
@@ -545,9 +555,31 @@ export function CapitalStrategyPage() {
 
             <div className="flex flex-wrap items-center gap-1.5">
               <Button
+                variant={activeScenario.locked ? "secondary" : "ghost"}
+                className="h-8 px-2.5 text-xs"
+                onClick={() =>
+                  updateScenario(activeScenario.id, { locked: !activeScenario.locked })
+                }
+                title={activeScenario.locked ? "点击解锁方案" : "锁定方案以防误改或误删"}
+              >
+                {activeScenario.locked ? (
+                  <>
+                    <Unlock className="h-3.5 w-3.5" />
+                    解锁
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5" />
+                    锁定
+                  </>
+                )}
+              </Button>
+              <Button
                 variant="ghost"
                 className="h-8 px-2.5 text-xs"
+                disabled={Boolean(activeScenario.locked)}
                 onClick={openRenameScenario}
+                title={activeScenario.locked ? "方案已锁定，请先解锁" : undefined}
               >
                 <Pencil className="h-3.5 w-3.5" />
                 改名
@@ -563,9 +595,11 @@ export function CapitalStrategyPage() {
               <Button
                 variant="ghost"
                 className="h-8 px-2.5 text-xs"
+                disabled={Boolean(activeScenario.locked)}
                 onClick={() =>
                   updateScenario(activeScenario.id, { enabled: !activeScenario.enabled })
                 }
+                title={activeScenario.locked ? "方案已锁定，请先解锁" : undefined}
               >
                 {activeScenario.enabled ? "停用" : "启用"}
               </Button>
@@ -573,7 +607,9 @@ export function CapitalStrategyPage() {
                 <Button
                   variant="ghost"
                   className="h-8 px-2.5 text-xs text-red-600 hover:bg-red-50"
+                  disabled={Boolean(activeScenario.locked)}
                   onClick={() => deleteScenario(activeScenario.id)}
+                  title={activeScenario.locked ? "方案已锁定，无法删除" : undefined}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   删除
@@ -582,10 +618,20 @@ export function CapitalStrategyPage() {
             </div>
           </div>
 
+          {activeScenario.locked ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-900">
+              <span className="flex items-center gap-2">
+                <Lock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                当前方案已锁定，无法编辑或删除。如需基于它继续实验，可点「复制方案」生成未锁定副本，或点击「解锁」。
+              </span>
+            </div>
+          ) : null}
+
           {/* Settlement summary */}
           <SettlementSummary
             scenario={activeScenario}
             execution={execution}
+            locked={Boolean(activeScenario.locked)}
             onUpdateValuation={(patch) => updateScenario(activeScenario.id, patch)}
           />
 
@@ -596,6 +642,7 @@ export function CapitalStrategyPage() {
                 scenario={activeScenario}
                 execution={execution}
                 selectedNodeId={selectedNodeId}
+                locked={Boolean(activeScenario.locked)}
                 onSelectNode={selectNode}
                 onAddNode={addNode}
                 onMoveNode={moveNode}
@@ -610,6 +657,7 @@ export function CapitalStrategyPage() {
                   scenario={activeScenario}
                   execution={execution}
                   selectedNodeId={selectedNodeId}
+                  locked={Boolean(activeScenario.locked)}
                   currencyOptions={currencyOptions}
                   onUpdateCapital={updateCapital}
                   onUpdateNode={updateNode}

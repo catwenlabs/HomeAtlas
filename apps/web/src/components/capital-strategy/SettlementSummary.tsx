@@ -12,6 +12,7 @@ import { Badge, Card, CardHeader, Input, Select } from "../ui";
 interface SettlementSummaryProps {
   scenario: Scenario;
   execution: ScenarioExecutionResult;
+  locked?: boolean;
   onUpdateValuation: (patch: {
     valuationDateMode?: "AUTO_LATEST" | "FIXED";
     fixedValuationDate?: string;
@@ -21,6 +22,7 @@ interface SettlementSummaryProps {
 export function SettlementSummary({
   scenario,
   execution,
+  locked = false,
   onUpdateValuation,
 }: SettlementSummaryProps) {
   const netProfitNum = execution.sameCurrencyOutcome
@@ -36,6 +38,7 @@ export function SettlementSummary({
           <div className="flex flex-wrap items-center gap-2">
             <Select
               className="h-9 w-auto text-xs"
+              disabled={locked}
               value={scenario.valuationDateMode}
               onChange={(e) =>
                 onUpdateValuation({
@@ -53,6 +56,7 @@ export function SettlementSummary({
             {scenario.valuationDateMode === "FIXED" ? (
               <Input
                 type="date"
+                disabled={locked}
                 className="h-9 w-40 text-xs"
                 value={scenario.fixedValuationDate ?? execution.valuationDate}
                 onChange={(e) =>

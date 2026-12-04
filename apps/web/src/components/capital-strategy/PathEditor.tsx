@@ -27,6 +27,7 @@ interface PathEditorProps {
   scenario: Scenario;
   execution: ScenarioExecutionResult;
   selectedNodeId: string | null;
+  locked?: boolean;
   onSelectNode: (nodeId: string) => void;
   onAddNode: (type: "EXCHANGE" | "DEPOSIT") => void;
   onMoveNode: (nodeId: string, direction: "up" | "down") => void;
@@ -73,6 +74,7 @@ export function PathEditor({
   scenario,
   execution,
   selectedNodeId,
+  locked = false,
   onSelectNode,
   onAddNode,
   onMoveNode,
@@ -89,24 +91,28 @@ export function PathEditor({
         title="资金路径流转"
         description={`共 ${scenario.nodes.length + 1} 个节点 · 总周期 ${execution.totalDays} 天（${execution.startDate} → ${execution.valuationDate}）`}
         action={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              className="h-9 px-3 text-xs"
-              onClick={() => onAddNode("EXCHANGE")}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              添加换汇
-            </Button>
-            <Button
-              variant="primary"
-              className="h-9 px-3 text-xs"
-              onClick={() => onAddNode("DEPOSIT")}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              添加定期
-            </Button>
-          </div>
+          locked ? (
+            <Badge tone="amber">方案已锁定</Badge>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                className="h-9 px-3 text-xs"
+                onClick={() => onAddNode("EXCHANGE")}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                添加换汇
+              </Button>
+              <Button
+                variant="primary"
+                className="h-9 px-3 text-xs"
+                onClick={() => onAddNode("DEPOSIT")}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                添加定期
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -148,10 +154,11 @@ export function PathEditor({
                 onClick={() => onSelectNode(node.id)}
                 subtitle={subtitle}
                 actions={
-                  <div
-                    className="flex items-center gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  locked ? undefined : (
+                    <div
+                      className="flex items-center gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                     <button
                       type="button"
                       title="上移"
@@ -199,6 +206,7 @@ export function PathEditor({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                  )
                 }
               />
             </div>

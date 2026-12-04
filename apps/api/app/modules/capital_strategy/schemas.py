@@ -90,6 +90,7 @@ class ScenarioSchema(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     note: str | None = Field(default=None, max_length=500)
     enabled: bool = True
+    locked: bool = False
     capital: CapitalNodeSchema
     nodes: list[OperationNodeSchema] = Field(default_factory=list)
     valuation_date_mode: ValuationDateMode = Field(default="AUTO_LATEST", alias="valuationDateMode")

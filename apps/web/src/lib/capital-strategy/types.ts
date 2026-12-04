@@ -89,6 +89,7 @@ export interface Scenario {
   name: string;
   note?: string;
   enabled: boolean;
+  locked?: boolean;
   capital: CapitalNode;
   nodes: OperationNode[];
   valuationDateMode: "AUTO_LATEST" | "FIXED";
