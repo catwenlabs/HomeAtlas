@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Cloud,
   CloudOff,
@@ -121,6 +121,7 @@ export function CapitalStrategyPage() {
     moveNode,
   } = useCapitalStrategyStore();
 
+  const queryClient = useQueryClient();
   const token = useAuth((state) => state.token);
   const [syncState, setSyncState] = useState<"loading" | "unsaved" | "saving" | "saved" | "error">(
     "loading",
@@ -141,11 +142,11 @@ export function CapitalStrategyPage() {
   const serverStrategiesQuery = useQuery({
     queryKey: ["capital-strategies"],
     queryFn: () => capitalStrategiesApi.list(),
-    staleTime: 0,
+    staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
 
-  // Hydrate in-memory store once from PostgreSQL (no localStorage persistence).
+  // Sync in-memory editor state from React Query server cache (no localStorage).
   useEffect(() => {
     if (serverStrategiesQuery.isError) {
       setSyncState("error");
@@ -201,26 +202,46 @@ export function CapitalStrategyPage() {
     activeStrategy?.scenarios[0] ??
     null;
 
-  const saveStrategyToServer = useCallback(async (strategyToSave: Strategy) => {
-    const payload = {
-      name: strategyToSave.name,
-      description: strategyToSave.description ?? "",
-      scenarios: strategyToSave.scenarios,
-    };
-    setSyncState("saving");
-    setSyncError(null);
-    try {
-      const saved = await capitalStrategiesApi.update(strategyToSave.id, payload);
-      savedSignaturesRef.current.set(
-        saved.id,
-        strategySignature({ id: saved.id, ...payload }),
+  const syncQueryCache = useCallback(
+    (updater: (items: CapitalStrategyRecord[]) => CapitalStrategyRecord[]) => {
+      queryClient.setQueryData<{ items: CapitalStrategyRecord[]; total: number; page: number; page_size: number }>(
+        ["capital-strategies"],
+        (prev) => {
+          if (!prev) return prev;
+          const nextItems = updater(prev.items);
+          return { ...prev, items: nextItems, total: nextItems.length };
+        },
       );
-      setSyncState("saved");
-    } catch (err) {
-      setSyncState("error");
-      setSyncError(errorMessage(err));
-    }
-  }, []);
+    },
+    [queryClient],
+  );
+
+  const saveStrategyToServer = useCallback(
+    async (strategyToSave: Strategy) => {
+      const payload = {
+        name: strategyToSave.name,
+        description: strategyToSave.description ?? "",
+        scenarios: strategyToSave.scenarios,
+      };
+      setSyncState("saving");
+      setSyncError(null);
+      try {
+        const saved = await capitalStrategiesApi.update(strategyToSave.id, payload);
+        savedSignaturesRef.current.set(
+          saved.id,
+          strategySignature({ id: saved.id, ...payload }),
+        );
+        syncQueryCache((items) =>
+          items.map((item) => (item.id === saved.id ? saved : item)),
+        );
+        setSyncState("saved");
+      } catch (err) {
+        setSyncState("error");
+        setSyncError(errorMessage(err));
+      }
+    },
+    [syncQueryCache],
+  );
 
   const pendingSaveRef = useRef<Strategy | null>(null);
   const saveFnRef = useRef(saveStrategyToServer);
@@ -315,6 +336,7 @@ export function CapitalStrategyPage() {
         });
         const created = toStrategy(saved);
         savedSignaturesRef.current.set(created.id, strategySignature(created));
+        syncQueryCache((items) => [saved, ...items.filter((i) => i.id !== saved.id)]);
         addServerStrategy(created);
         setSyncState("saved");
       } catch (err) {
@@ -343,6 +365,7 @@ export function CapitalStrategyPage() {
       });
       const created = toStrategy(saved);
       savedSignaturesRef.current.set(created.id, strategySignature(created));
+      syncQueryCache((items) => [saved, ...items.filter((i) => i.id !== saved.id)]);
       addServerStrategy(created);
       setSyncState("saved");
       setBanner({ type: "success", text: "已创建并保存示例策略到数据库。" });
@@ -361,6 +384,7 @@ export function CapitalStrategyPage() {
       if (pendingSaveRef.current?.id === targetId) {
         pendingSaveRef.current = null;
       }
+      syncQueryCache((items) => items.filter((i) => i.id !== targetId));
       removeStrategyLocal(targetId);
       setSyncState("saved");
     } catch (err) {
@@ -423,6 +447,7 @@ export function CapitalStrategyPage() {
         });
         const created = toStrategy(saved);
         savedSignaturesRef.current.set(created.id, strategySignature(created));
+        syncQueryCache((items) => [saved, ...items.filter((i) => i.id !== saved.id)]);
         addServerStrategy(created);
         importedCount += 1;
       }
