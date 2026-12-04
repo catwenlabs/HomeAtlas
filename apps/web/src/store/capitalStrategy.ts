@@ -32,6 +32,7 @@ interface CapitalStrategyState {
     scenarioId: string,
     patch: Partial<Pick<Scenario, "name" | "note" | "enabled" | "valuationDateMode" | "fixedValuationDate">>,
   ) => void;
+  reorderScenario: (fromId: string, toId: string) => void;
   deleteScenario: (scenarioId: string) => void;
 
   selectNode: (nodeId: string | null) => void;
@@ -213,6 +214,23 @@ export const useCapitalStrategyStore = create<CapitalStrategyState>()(
                 sc.id === scenarioId ? { ...sc, ...patch } : sc,
               ),
             };
+          }),
+        }));
+      },
+
+      reorderScenario: (fromId, toId) => {
+        if (fromId === toId) return;
+        const now = new Date().toISOString();
+        set((state) => ({
+          strategies: state.strategies.map((s) => {
+            if (s.id !== state.activeStrategyId) return s;
+            const fromIdx = s.scenarios.findIndex((sc) => sc.id === fromId);
+            const toIdx = s.scenarios.findIndex((sc) => sc.id === toId);
+            if (fromIdx < 0 || toIdx < 0) return s;
+            const next = [...s.scenarios];
+            const [moved] = next.splice(fromIdx, 1);
+            next.splice(toIdx, 0, moved);
+            return { ...s, updatedAt: now, scenarios: next };
           }),
         }));
       },

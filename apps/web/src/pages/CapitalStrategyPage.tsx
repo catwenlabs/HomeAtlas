@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   GitCompare,
+  GripVertical,
   Pencil,
   Plus,
   RotateCcw,
@@ -12,7 +13,7 @@ import {
   Upload,
   Workflow,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { capitalStrategiesApi, currenciesApi } from "../api/endpoints";
 import { CompareView } from "../components/capital-strategy/CompareView";
@@ -63,6 +64,7 @@ export function CapitalStrategyPage() {
     createScenario,
     duplicateScenario,
     updateScenario,
+    reorderScenario,
     deleteScenario,
     selectNode,
     updateCapital,
@@ -78,9 +80,11 @@ export function CapitalStrategyPage() {
   } = useCapitalStrategyStore();
 
   const hasToken = useAuth((state) => Boolean(state.token));
-  const [syncState, setSyncState] = useState<"local" | "saving" | "saved" | "error">(
-    hasToken ? "saved" : "local",
+  const [syncState, setSyncState] = useState<"local" | "unsaved" | "saving" | "saved" | "error">(
+    hasToken ? "unsaved" : "local",
   );
+  const [draggingScenarioId, setDraggingScenarioId] = useState<string | null>(null);
+  const [dragOverScenarioId, setDragOverScenarioId] = useState<string | null>(null);
   const hydratedRef = useRef(false);
   const lastSavedSignatureRef = useRef<string>("");
 
@@ -118,9 +122,11 @@ export function CapitalStrategyPage() {
             description: mapped[0].description ?? "",
             scenarios: mapped[0].scenarios,
           });
+          setSyncState("saved");
+        } else {
+          setSyncState("unsaved");
         }
         hydratedRef.current = true;
-        setSyncState("saved");
       })
       .catch(() => {
         if (!cancelled) setSyncState("error");
@@ -156,6 +162,30 @@ export function CapitalStrategyPage() {
     activeStrategy.scenarios.find((sc) => sc.id === activeScenarioId) ??
     activeStrategy.scenarios[0];
 
+  const saveActiveStrategyToServer = useCallback(async () => {
+    if (!hasToken) return;
+    const payload = {
+      name: activeStrategy.name,
+      description: activeStrategy.description ?? "",
+      scenarios: activeStrategy.scenarios,
+    };
+    setSyncState("saving");
+    try {
+      const isServerUuid = UUID_RE.test(activeStrategy.id);
+      const saved = isServerUuid
+        ? await capitalStrategiesApi.update(activeStrategy.id, payload)
+        : await capitalStrategiesApi.create(payload);
+
+      if (!isServerUuid) {
+        replaceStrategyId(activeStrategy.id, saved.id);
+      }
+      lastSavedSignatureRef.current = JSON.stringify({ id: saved.id, ...payload });
+      setSyncState("saved");
+    } catch {
+      setSyncState("error");
+    }
+  }, [hasToken, activeStrategy, replaceStrategyId]);
+
   // Auto-save active strategy to backend (debounced) when logged in.
   useEffect(() => {
     if (!hasToken || !hydratedRef.current) return;
@@ -167,28 +197,13 @@ export function CapitalStrategyPage() {
     const signature = JSON.stringify({ id: activeStrategy.id, ...payload });
     if (signature === lastSavedSignatureRef.current) return;
 
-    setSyncState("saving");
+    setSyncState("unsaved");
     const timer = window.setTimeout(() => {
-      const isServerUuid = UUID_RE.test(activeStrategy.id);
-      const req = isServerUuid
-        ? capitalStrategiesApi.update(activeStrategy.id, payload)
-        : capitalStrategiesApi.create(payload);
-
-      req
-        .then((saved) => {
-          if (!isServerUuid) {
-            replaceStrategyId(activeStrategy.id, saved.id);
-          }
-          lastSavedSignatureRef.current = JSON.stringify({ id: saved.id, ...payload });
-          setSyncState("saved");
-        })
-        .catch(() => {
-          setSyncState("error");
-        });
+      void saveActiveStrategyToServer();
     }, 600);
 
     return () => window.clearTimeout(timer);
-  }, [hasToken, activeStrategy, replaceStrategyId]);
+  }, [hasToken, activeStrategy, saveActiveStrategyToServer]);
 
   const execution = useMemo(
     () => executeScenario(activeScenario),
@@ -300,15 +315,20 @@ export function CapitalStrategyPage() {
                 <Cloud className="h-3 w-3" />
                 保存中…
               </Badge>
-            ) : syncState === "error" ? (
+            ) : syncState === "unsaved" ? (
               <Badge tone="amber" className="gap-1">
+                <Cloud className="h-3 w-3" />
+                待同步
+              </Badge>
+            ) : syncState === "error" ? (
+              <Badge tone="red" className="gap-1">
                 <CloudOff className="h-3 w-3" />
                 云端同步失败
               </Badge>
             ) : (
               <Badge tone="green" className="gap-1">
                 <Cloud className="h-3 w-3" />
-                已云端保存
+                已自动保存
               </Badge>
             )}
             <Button variant="outline" className="h-9 px-3 text-xs" onClick={handleExportJson}>
@@ -444,26 +464,72 @@ export function CapitalStrategyPage() {
         />
       ) : (
         <>
-          {/* Scenario tabs */}
+          {/* Scenario tabs (drag-and-drop reorderable) */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {activeStrategy.scenarios.map((sc) => {
                 const isActive = sc.id === activeScenario.id;
+                const isDragging = draggingScenarioId === sc.id;
+                const isDragOver =
+                  dragOverScenarioId === sc.id && draggingScenarioId !== sc.id;
                 return (
                   <button
                     key={sc.id}
                     type="button"
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggingScenarioId(sc.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", sc.id);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dragOverScenarioId !== sc.id) {
+                        setDragOverScenarioId(sc.id);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverScenarioId === sc.id) {
+                        setDragOverScenarioId(null);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const sourceId =
+                        draggingScenarioId || e.dataTransfer.getData("text/plain");
+                      if (sourceId && sourceId !== sc.id) {
+                        reorderScenario(sourceId, sc.id);
+                      }
+                      setDraggingScenarioId(null);
+                      setDragOverScenarioId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingScenarioId(null);
+                      setDragOverScenarioId(null);
+                    }}
                     onClick={() => selectScenario(sc.id)}
+                    title="按住拖动可调整方案顺序"
                     className={cn(
-                      "rounded-xl border px-3.5 py-2 text-xs font-medium transition",
+                      "inline-flex cursor-grab items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition active:cursor-grabbing",
                       isActive
                         ? "border-primary-500 bg-primary-600 text-white shadow-sm"
                         : "border-ink/10 bg-white text-ink/70 hover:border-ink/25 hover:text-ink",
                       !sc.enabled && !isActive && "opacity-55",
+                      isDragging && "opacity-45",
+                      isDragOver && "ring-2 ring-primary-400 ring-offset-1",
                     )}
                   >
-                    {sc.name}
-                    {!sc.enabled ? "（已停用）" : ""}
+                    <GripVertical
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        isActive ? "text-white/70" : "text-ink/35",
+                      )}
+                    />
+                    <span>
+                      {sc.name}
+                      {!sc.enabled ? "（已停用）" : ""}
+                    </span>
                   </button>
                 );
               })}
