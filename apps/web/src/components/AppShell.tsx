@@ -68,14 +68,14 @@ export function AppShell() {
     <div className="flex h-screen flex-col overflow-hidden lg:flex-row">
       {/* Fixed left sidebar with internal nav scrolling */}
       <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-ink/8 bg-white/75 backdrop-blur lg:flex">
-        <div className="shrink-0 border-b border-ink/8 px-5 py-4">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-primary-600 text-sm font-semibold text-white">
+        <div className="flex h-14 shrink-0 items-center border-b border-ink/8 px-5">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary-600 text-xs font-semibold text-white">
               HA
             </span>
-            <span>
+            <span className="leading-tight">
               <span className="block text-sm font-semibold tracking-tight text-ink">HomeAtlas</span>
-              <span className="block text-xs text-ink/45">家庭财务全景</span>
+              <span className="block text-[11px] text-ink/45">家庭财务全景</span>
             </span>
           </Link>
         </div>
