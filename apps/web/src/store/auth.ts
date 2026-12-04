@@ -8,6 +8,7 @@ interface AuthState {
   user: User | null;
   household: Household | null;
   setSession: (session: Session) => void;
+  setUser: (user: User) => void;
   setHousehold: (household: Household) => void;
   clear: () => void;
 }
@@ -24,6 +25,7 @@ export const useAuth = create<AuthState>()(
           user: session.user,
           household: session.household,
         }),
+      setUser: (user) => set({ user }),
       setHousehold: (household) => set({ household }),
       clear: () => set({ token: null, user: null, household: null }),
     }),

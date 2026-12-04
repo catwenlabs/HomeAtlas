@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Plus, UserPlus } from "lucide-react";
+import { KeyRound, Pencil, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import { householdsApi, setupApi, usersApi } from "../api/endpoints";
@@ -25,6 +25,7 @@ import { useAuth } from "../store/auth";
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const authUser = useAuth((state) => state.user);
+  const setUser = useAuth((state) => state.setUser);
   const household = useAuth((state) => state.household);
   const setHousehold = useAuth((state) => state.setHousehold);
   const currencies = useCurrencies();
@@ -48,6 +49,8 @@ export function SettingsPage() {
   });
   const [passwordTarget, setPasswordTarget] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [nameTarget, setNameTarget] = useState<User | null>(null);
+  const [newDisplayName, setNewDisplayName] = useState("");
 
   const users = useQuery({
     queryKey: ["users"],
@@ -91,9 +94,14 @@ export function SettingsPage() {
   const updateMember = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof usersApi.update>[1] }) =>
       usersApi.update(id, payload),
-    onSuccess: async () => {
+    onSuccess: async (updatedUser: User) => {
+      if (authUser && updatedUser.id === authUser.id) {
+        setUser(updatedUser);
+      }
       setPasswordTarget(null);
       setNewPassword("");
+      setNameTarget(null);
+      setNewDisplayName("");
       setMessage("成员信息已更新");
       await queryClient.invalidateQueries({ queryKey: ["users"] });
     },
@@ -220,6 +228,17 @@ export function SettingsPage() {
                       <Button
                         variant="ghost"
                         className="h-8 px-2"
+                        title="修改显示名称"
+                        onClick={() => {
+                          setNameTarget(user);
+                          setNewDisplayName(user.display_name);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="h-8 px-2"
                         title="重置密码"
                         onClick={() => {
                           setPasswordTarget(user);
@@ -313,6 +332,36 @@ export function SettingsPage() {
               {createMember.isPending ? "添加中…" : "添加成员"}
             </Button>
           </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(nameTarget)}
+        title={`修改 ${nameTarget?.username ?? ""} 的显示名称`}
+        onClose={() => setNameTarget(null)}
+      >
+        <div className="space-y-4">
+          <Field label="显示名称">
+            <Input
+              value={newDisplayName}
+              onChange={(event) => setNewDisplayName(event.target.value)}
+              placeholder="例如：张三"
+            />
+          </Field>
+          <Button
+            className="w-full"
+            disabled={updateMember.isPending || !newDisplayName.trim()}
+            onClick={() =>
+              nameTarget
+                ? updateMember.mutate({
+                    id: nameTarget.id,
+                    payload: { display_name: newDisplayName.trim() },
+                  })
+                : undefined
+            }
+          >
+            保存名称
+          </Button>
         </div>
       </Modal>
 

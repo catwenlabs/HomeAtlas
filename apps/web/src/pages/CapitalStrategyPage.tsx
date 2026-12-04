@@ -164,33 +164,59 @@ export function CapitalStrategyPage() {
     activeStrategy.scenarios.find((sc) => sc.id === activeScenarioId) ??
     activeStrategy.scenarios[0];
 
-  const saveActiveStrategyToServer = useCallback(async () => {
-    if (!hasToken) return;
-    const payload = {
-      name: activeStrategy.name,
-      description: activeStrategy.description ?? "",
-      scenarios: activeStrategy.scenarios,
-    };
-    setSyncState("saving");
-    try {
-      const isServerUuid = UUID_RE.test(activeStrategy.id);
-      const saved = isServerUuid
-        ? await capitalStrategiesApi.update(activeStrategy.id, payload)
-        : await capitalStrategiesApi.create(payload);
+  const saveActiveStrategyToServer = useCallback(
+    async (strategyToSave: Strategy) => {
+      if (!hasToken) return;
+      const payload = {
+        name: strategyToSave.name,
+        description: strategyToSave.description ?? "",
+        scenarios: strategyToSave.scenarios,
+      };
+      setSyncState("saving");
+      try {
+        const isServerUuid = UUID_RE.test(strategyToSave.id);
+        const saved = isServerUuid
+          ? await capitalStrategiesApi.update(strategyToSave.id, payload)
+          : await capitalStrategiesApi.create(payload);
 
-      if (!isServerUuid) {
-        replaceStrategyId(activeStrategy.id, saved.id);
+        if (!isServerUuid) {
+          replaceStrategyId(strategyToSave.id, saved.id);
+        }
+        lastSavedSignatureRef.current = JSON.stringify({ id: saved.id, ...payload });
+        setSyncState("saved");
+      } catch {
+        setSyncState("error");
       }
-      lastSavedSignatureRef.current = JSON.stringify({ id: saved.id, ...payload });
-      setSyncState("saved");
-    } catch {
-      setSyncState("error");
-    }
-  }, [hasToken, activeStrategy, replaceStrategyId]);
+    },
+    [hasToken, replaceStrategyId],
+  );
 
-  // Auto-save active strategy to backend (debounced) when logged in.
+  const pendingSaveRef = useRef<Strategy | null>(null);
+  const saveFnRef = useRef(saveActiveStrategyToServer);
+  saveFnRef.current = saveActiveStrategyToServer;
+
+  // Flush any pending debounced edit when leaving the page so quick navigation never drops edits.
+  useEffect(() => {
+    return () => {
+      if (pendingSaveRef.current) {
+        const toFlush = pendingSaveRef.current;
+        pendingSaveRef.current = null;
+        void saveFnRef.current(toFlush);
+      }
+    };
+  }, []);
+
+  // Auto-save active strategy to backend: immediate POST for brand-new strategies, 600ms debounce for edits.
   useEffect(() => {
     if (!hasToken || !hydratedRef.current) return;
+
+    // If switching away from another strategy with unsaved edits, flush it immediately.
+    if (pendingSaveRef.current && pendingSaveRef.current.id !== activeStrategy.id) {
+      const prev = pendingSaveRef.current;
+      pendingSaveRef.current = null;
+      void saveFnRef.current(prev);
+    }
+
     const payload = {
       name: activeStrategy.name,
       description: activeStrategy.description ?? "",
@@ -199,13 +225,24 @@ export function CapitalStrategyPage() {
     const signature = JSON.stringify({ id: activeStrategy.id, ...payload });
     if (signature === lastSavedSignatureRef.current) return;
 
+    if (!UUID_RE.test(activeStrategy.id)) {
+      pendingSaveRef.current = null;
+      void saveFnRef.current(activeStrategy);
+      return;
+    }
+
+    pendingSaveRef.current = activeStrategy;
     setSyncState("unsaved");
     const timer = window.setTimeout(() => {
-      void saveActiveStrategyToServer();
+      if (pendingSaveRef.current) {
+        const current = pendingSaveRef.current;
+        pendingSaveRef.current = null;
+        void saveFnRef.current(current);
+      }
     }, 600);
 
     return () => window.clearTimeout(timer);
-  }, [hasToken, activeStrategy, saveActiveStrategyToServer]);
+  }, [hasToken, activeStrategy]);
 
   const execution = useMemo(
     () => executeScenario(activeScenario),
