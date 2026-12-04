@@ -27,6 +27,14 @@ export function useCurrencies() {
   });
 }
 
+export function useCurrencyCatalog() {
+  return useQuery({
+    queryKey: ["currencies", "catalog"],
+    queryFn: currenciesApi.catalog,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useAccountNames() {
   const query = useAccounts(true);
   const map = new Map((query.data ?? []).map((account) => [account.id, account.name]));

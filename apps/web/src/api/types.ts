@@ -157,11 +157,14 @@ export interface Page<T> {
   page_size: number;
 }
 
-export interface Currency {
+export interface CurrencyCatalogItem {
   code: string;
   name: string;
   symbol: string;
   decimal_places: number;
+}
+
+export interface Currency extends CurrencyCatalogItem {
   is_active: boolean;
 }
 

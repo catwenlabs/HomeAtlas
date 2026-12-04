@@ -37,12 +37,12 @@ import {
   Textarea,
 } from "../components/ui";
 import {
-  BUILTIN_CURRENCIES,
   compareScenarios,
   createBlankScenario,
   createDefaultExampleStrategy,
   executeScenario,
   makeId,
+  syncCurrencyDecimals,
   todayIso,
   type Scenario,
   type Strategy,
@@ -133,6 +133,12 @@ export function CapitalStrategyPage() {
   const savedSignaturesRef = useRef<Map<string, string>>(new Map());
   const hydratedOnceRef = useRef(false);
 
+  const currencyCatalogQuery = useQuery({
+    queryKey: ["currencies", "catalog"],
+    queryFn: currenciesApi.catalog,
+    staleTime: 5 * 60_000,
+  });
+
   const currenciesQuery = useQuery({
     queryKey: ["currencies"],
     queryFn: currenciesApi.list,
@@ -176,14 +182,13 @@ export function CapitalStrategyPage() {
 
   const currencyOptions = useMemo(() => {
     const map = new Map<string, string>();
-    for (const c of BUILTIN_CURRENCIES) {
-      map.set(c.code, c.name);
-    }
-    for (const c of currenciesQuery.data ?? []) {
+    const allItems = [...(currencyCatalogQuery.data ?? []), ...(currenciesQuery.data ?? [])];
+    syncCurrencyDecimals(allItems);
+    for (const c of allItems) {
       map.set(c.code, c.name);
     }
     return Array.from(map.entries()).map(([code, name]) => ({ code, name }));
-  }, [currenciesQuery.data]);
+  }, [currencyCatalogQuery.data, currenciesQuery.data]);
 
   const [viewMode, setViewMode] = useState<ViewMode>("editor");
   const [strategyModal, setStrategyModal] = useState<"create" | "edit" | null>(null);
@@ -648,6 +653,9 @@ export function CapitalStrategyPage() {
 
           {viewMode === "compare" ? (
             <CompareView
+              strategyName={activeStrategy.name}
+              strategyDescription={activeStrategy.description}
+              scenarios={activeStrategy.scenarios}
               comparison={comparison}
               onSelectScenario={(scenarioId) => {
                 selectScenario(scenarioId);

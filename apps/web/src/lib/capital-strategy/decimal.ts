@@ -7,38 +7,18 @@ Decimal.set({
 
 export { Decimal };
 
-export const CURRENCY_DECIMALS: Record<string, number> = {
-  CNY: 2,
-  HKD: 2,
-  USD: 2,
-  EUR: 2,
-  GBP: 2,
-  SGD: 2,
-  AUD: 2,
-  CAD: 2,
-  CHF: 2,
-  NZD: 2,
-  MOP: 2,
-  TWD: 2,
-  JPY: 0,
-  KRW: 0,
-};
+const currencyDecimalsRegistry = new Map<string, number>();
 
-export const BUILTIN_CURRENCIES = [
-  { code: "CNY", name: "人民币" },
-  { code: "HKD", name: "港币" },
-  { code: "USD", name: "美元" },
-  { code: "EUR", name: "欧元" },
-  { code: "GBP", name: "英镑" },
-  { code: "JPY", name: "日元" },
-  { code: "SGD", name: "新加坡元" },
-  { code: "AUD", name: "澳元" },
-  { code: "CAD", name: "加元" },
-  { code: "CHF", name: "瑞士法郎" },
-] as const;
+export function syncCurrencyDecimals(
+  currencies: ReadonlyArray<{ code: string; decimal_places: number }>,
+): void {
+  for (const item of currencies) {
+    currencyDecimalsRegistry.set(item.code.toUpperCase(), item.decimal_places);
+  }
+}
 
 export function getCurrencyDecimals(currency: string): number {
-  return CURRENCY_DECIMALS[currency.toUpperCase()] ?? 2;
+  return currencyDecimalsRegistry.get(currency.toUpperCase()) ?? 2;
 }
 
 export function quantizeCurrency(value: Decimal, currency: string): Decimal {

@@ -177,11 +177,16 @@ async def test_setup_options_prefill_without_writing(
     data = response.json()["data"]
     assert {item["code"] for item in data["currencies"]} == {
         "CNY",
-        "USD",
+        "CNH",
         "HKD",
+        "USD",
         "EUR",
         "GBP",
         "JPY",
+        "SGD",
+        "AUD",
+        "CAD",
+        "CHF",
     }
     names = {item["name"] for item in data["categories"]}
     assert {"工资", "餐饮", "金融手续费"} <= names

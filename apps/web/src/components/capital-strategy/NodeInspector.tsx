@@ -1,7 +1,6 @@
 import { ArrowLeftRight } from "lucide-react";
 
 import {
-  BUILTIN_CURRENCIES,
   durationPresetLabel,
   type CapitalDayCountConvention,
   type CapitalNode,
@@ -38,6 +37,16 @@ const DURATION_PRESETS: DepositDurationPreset[] = [
   "CUSTOM_DATE",
 ];
 
+function optionsWithValue(
+  options: Array<{ code: string; name: string }>,
+  currentCode: string,
+): Array<{ code: string; name: string }> {
+  if (!currentCode || options.some((c) => c.code === currentCode)) {
+    return options;
+  }
+  return [{ code: currentCode, name: currentCode }, ...options];
+}
+
 export function NodeInspector({
   scenario,
   execution,
@@ -47,7 +56,6 @@ export function NodeInspector({
   onUpdateCapital,
   onUpdateNode,
 }: NodeInspectorProps) {
-  const currencies = currencyOptions.length > 0 ? currencyOptions : [...BUILTIN_CURRENCIES];
   const isCapital = !selectedNodeId || selectedNodeId === scenario.capital.id;
   const selectedOp = isCapital
     ? null
@@ -89,7 +97,7 @@ export function NodeInspector({
                 value={cap.currency}
                 onChange={(e) => onUpdateCapital({ currency: e.target.value })}
               >
-                {currencies.map((c) => (
+                {optionsWithValue(currencyOptions, cap.currency).map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.code} · {c.name}
                   </option>
@@ -190,7 +198,7 @@ export function NodeInspector({
                 value={node.sourceCurrency}
                 onChange={(e) => onUpdateNode(node.id, { sourceCurrency: e.target.value })}
               >
-                {currencies.map((c) => (
+                {optionsWithValue(currencyOptions, node.sourceCurrency).map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.code} · {c.name}
                   </option>
@@ -202,7 +210,7 @@ export function NodeInspector({
                 value={node.targetCurrency}
                 onChange={(e) => onUpdateNode(node.id, { targetCurrency: e.target.value })}
               >
-                {currencies.map((c) => (
+                {optionsWithValue(currencyOptions, node.targetCurrency).map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.code} · {c.name}
                   </option>
@@ -347,7 +355,7 @@ export function NodeInspector({
               value={node.currency}
               onChange={(e) => onUpdateNode(node.id, { currency: e.target.value })}
             >
-              {currencies.map((c) => (
+              {optionsWithValue(currencyOptions, node.currency).map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.code} · {c.name}
                 </option>

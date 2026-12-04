@@ -7,6 +7,7 @@ import type {
   Category,
   CategoryStatistics,
   Currency,
+  CurrencyCatalogItem,
   Envelope,
   ExchangeRate,
   Holding,
@@ -244,6 +245,7 @@ export const categoriesApi = {
 
 export const currenciesApi = {
   list: () => get<Page<Currency>>("/currencies", { page_size: 100, is_active: true }),
+  catalog: () => get<CurrencyCatalogItem[]>("/currencies/catalog"),
 };
 
 export const transactionsApi = {

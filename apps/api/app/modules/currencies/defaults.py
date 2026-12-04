@@ -23,11 +23,16 @@ class DefaultCurrency:
 
 BUILTIN_CURRENCIES: tuple[DefaultCurrency, ...] = (
     DefaultCurrency("CNY", "人民币", "¥", 2),
-    DefaultCurrency("USD", "美元", "$", 2),
+    DefaultCurrency("CNH", "离岸人民币", "¥", 2),
     DefaultCurrency("HKD", "港币", "HK$", 2),
+    DefaultCurrency("USD", "美元", "$", 2),
     DefaultCurrency("EUR", "欧元", "€", 2),
     DefaultCurrency("GBP", "英镑", "£", 2),
     DefaultCurrency("JPY", "日元", "¥", 0),
+    DefaultCurrency("SGD", "新加坡元", "S$", 2),
+    DefaultCurrency("AUD", "澳元", "A$", 2),
+    DefaultCurrency("CAD", "加元", "C$", 2),
+    DefaultCurrency("CHF", "瑞士法郎", "CHF", 2),
 )
 
 BUILTIN_CURRENCY_CODES: tuple[str, ...] = tuple(item.code for item in BUILTIN_CURRENCIES)
