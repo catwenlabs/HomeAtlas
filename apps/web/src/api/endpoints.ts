@@ -381,6 +381,16 @@ export const investmentsApi = {
   ),
   allHoldings: () => get<HouseholdHoldingsSummary>("/holdings"),
   holdings: (id: string) => get<HoldingsSummary>(`/investments/${id}/holdings`),
+  setHoldingRemark: (
+    investmentId: string,
+    market: Holding["market"],
+    symbol: string,
+    remark: string | null,
+  ) =>
+    put<{ investment_id: string; market: string; symbol: string; remark: string | null }>(
+      `/investments/${investmentId}/holdings/${encodeURIComponent(market)}/${encodeURIComponent(symbol)}/remark`,
+      { remark },
+    ),
   positions: (id: string) => get<PositionsSummary>(`/investments/${id}/positions`),
   trades: (id: string) => get<TradesSummary>(`/investments/${id}/trades`),
   addTrade: (id: string, payload: TradeInput) =>

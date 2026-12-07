@@ -484,6 +484,8 @@ export interface RefreshValueResult {
   }[];
 }
 
+export type QuoteSession = "pre" | "regular" | "post";
+
 export interface Quote {
   market: string;
   symbol: string;
@@ -491,6 +493,8 @@ export interface Quote {
   price: string;
   currency: string;
   quoted_at: string;
+  session?: QuoteSession;
+  regular_price?: string | null;
 }
 
 export interface Loan {

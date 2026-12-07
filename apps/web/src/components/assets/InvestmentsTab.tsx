@@ -6,9 +6,10 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  StickyNote,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { ApiError } from "../../api/client";
 import { investmentsApi, investmentTagsApi, marketApi } from "../../api/endpoints";
@@ -26,6 +27,7 @@ import {
   signedPercent,
 } from "../../lib/utils";
 import { Badge, Card, EmptyState, ErrorBanner, Spinner } from "../ui";
+import { HoldingRemarkModal, type HoldingRemarkTarget } from "./HoldingRemarkModal";
 import { FundModal, InvestmentFormModal, RedeemModal } from "./InvestmentModals";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -214,6 +216,7 @@ function InvestmentRow({
 }: InvestmentRowProps) {
   const [fundOpen, setFundOpen] = useState(false);
   const [redeemOpen, setRedeemOpen] = useState(false);
+  const [remarkTarget, setRemarkTarget] = useState<HoldingRemarkTarget | null>(null);
   const [valueDraft, setValueDraft] = useState<string>("");
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -455,6 +458,7 @@ function InvestmentRow({
                       <th className="py-2 pr-4">市值</th>
                       <th className="py-2 pr-4">浮动盈亏</th>
                       <th className="py-2 pr-4">盈亏率</th>
+                      <th className="py-2 text-right">备注</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -465,47 +469,127 @@ function InvestmentRow({
                         : null;
                       const cost = Number(holding.quantity) * Number(holding.cost_price);
                       const holdingPnl = marketValue === null ? null : marketValue - cost;
+                      const openRemarkEditor = () =>
+                        setRemarkTarget({
+                          investmentId: investment.id,
+                          market: holding.market,
+                          symbol: holding.symbol,
+                          name: quote?.name,
+                          remark: holding.remark,
+                        });
                       return (
-                        <tr key={holding.id} className="border-b border-slate-50">
-                          <td className="py-2 pr-4 text-slate-500">{holding.market}</td>
-                          <td className="py-2 pr-4 font-mono text-slate-800">{holding.symbol}</td>
-                          <td className="py-2 pr-4">{formatQuantity(holding.quantity)}</td>
-                          <td className="py-2 pr-4">{amount(holding.cost_price)}</td>
-                          <td className="py-2 pr-4">
-                            {quote ? (
-                              <span title={`更新于 ${new Date(quote.quoted_at).toLocaleTimeString("zh-CN")}`}>
-                                {amount(quote.price)}
-                              </span>
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
-                          </td>
-                          <td className="py-2 pr-4">
-                            {marketValue === null ? (
-                              <span className="text-slate-400">—</span>
-                            ) : (
-                              amount(marketValue)
-                            )}
-                          </td>
-                          <td
+                        <Fragment key={holding.id}>
+                          <tr
                             className={cn(
-                              "py-2 pr-4",
-                              holdingPnl === null ? "text-slate-400" : pnlClass(holdingPnl),
+                              holding.remark ? "border-b-0" : "border-b border-slate-50",
                             )}
                           >
-                            {holdingPnl === null ? "—" : signedAmount(holdingPnl)}
-                          </td>
-                          <td
-                            className={cn(
-                              "py-2 pr-4",
-                              holdingPnl === null ? "text-slate-400" : pnlClass(holdingPnl),
-                            )}
-                          >
-                            {holdingPnl === null
-                              ? "—"
-                              : signedPercent(pnlPercent(marketValue as number, cost))}
-                          </td>
-                        </tr>
+                            <td className="py-2 pr-4 text-slate-500">{holding.market}</td>
+                            <td className="py-2 pr-4 font-mono text-slate-800">{holding.symbol}</td>
+                            <td className="py-2 pr-4">{formatQuantity(holding.quantity)}</td>
+                            <td className="py-2 pr-4">{amount(holding.cost_price)}</td>
+                            <td className="py-2 pr-4">
+                              {quote ? (
+                                <div
+                                  className="inline-flex flex-col"
+                                  title={[
+                                    quote.session === "pre"
+                                      ? "盘前价"
+                                      : quote.session === "post"
+                                        ? "盘后价"
+                                        : "盘中价",
+                                    quote.session &&
+                                    quote.session !== "regular" &&
+                                    quote.regular_price
+                                      ? `盘中 ${amount(quote.regular_price)}`
+                                      : null,
+                                    `更新于 ${new Date(quote.quoted_at).toLocaleTimeString("zh-CN")}`,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                >
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span>{amount(quote.price)}</span>
+                                    {quote.session === "pre" ? (
+                                      <span className="rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[10px] font-medium leading-none text-sky-700">
+                                        盘前
+                                      </span>
+                                    ) : quote.session === "post" ? (
+                                      <span className="rounded border border-indigo-200 bg-indigo-50 px-1 py-0.5 text-[10px] font-medium leading-none text-indigo-700">
+                                        盘后
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                  {quote.session &&
+                                  quote.session !== "regular" &&
+                                  quote.regular_price ? (
+                                    <span className="text-[11px] text-slate-400">
+                                      盘中 {amount(quote.regular_price)}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-4">
+                              {marketValue === null ? (
+                                <span className="text-slate-400">—</span>
+                              ) : (
+                                amount(marketValue)
+                              )}
+                            </td>
+                            <td
+                              className={cn(
+                                "py-2 pr-4",
+                                holdingPnl === null ? "text-slate-400" : pnlClass(holdingPnl),
+                              )}
+                            >
+                              {holdingPnl === null ? "—" : signedAmount(holdingPnl)}
+                            </td>
+                            <td
+                              className={cn(
+                                "py-2 pr-4",
+                                holdingPnl === null ? "text-slate-400" : pnlClass(holdingPnl),
+                              )}
+                            >
+                              {holdingPnl === null
+                                ? "—"
+                                : signedPercent(pnlPercent(marketValue as number, cost))}
+                            </td>
+                            <td className="py-2 text-right">
+                              <button
+                                type="button"
+                                onClick={openRemarkEditor}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition",
+                                  holding.remark
+                                    ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                    : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700",
+                                )}
+                              >
+                                <StickyNote className="h-3 w-3" />
+                                {holding.remark ? "编辑备注" : "添加备注"}
+                              </button>
+                            </td>
+                          </tr>
+                          {holding.remark ? (
+                            <tr className="border-b border-slate-100 bg-amber-50/40">
+                              <td colSpan={9} className="px-3 py-2">
+                                <button
+                                  type="button"
+                                  onClick={openRemarkEditor}
+                                  className="flex w-full items-start gap-2 text-left text-xs text-amber-950/85 transition hover:text-amber-950"
+                                >
+                                  <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                                  <span className="whitespace-pre-wrap leading-relaxed">
+                                    {holding.remark}
+                                  </span>
+                                </button>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
                       );
                     })}
                   </tbody>
@@ -541,6 +625,7 @@ function InvestmentRow({
 
       <FundModal investment={fundOpen ? investment : null} onClose={() => setFundOpen(false)} />
       <RedeemModal investment={redeemOpen ? investment : null} onClose={() => setRedeemOpen(false)} />
+      <HoldingRemarkModal target={remarkTarget} onClose={() => setRemarkTarget(null)} />
     </Card>
   );
 }

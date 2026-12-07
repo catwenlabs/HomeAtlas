@@ -18,6 +18,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
     func,
@@ -203,6 +204,38 @@ class Holding(Base):
     quantity: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
     cost_price: Mapped[Decimal] = mapped_column(Numeric(24, 8), nullable=False)
     remark: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class HoldingNote(Base):
+    """Per-position user note / operating plan keyed by (investment_id, market, symbol)."""
+
+    __tablename__ = "holding_notes"
+    __table_args__ = (
+        CheckConstraint("market IN ('SH', 'SZ', 'HK', 'US')", name="market_valid"),
+        UniqueConstraint("investment_id", "market", "symbol", name="uq_holding_notes_position"),
+        Index("ix_holding_notes_household", "household_id"),
+        {"schema": "finance"},
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("core.households.id", ondelete="CASCADE"), nullable=False
+    )
+    investment_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("finance.investments.id", ondelete="CASCADE"), nullable=False
+    )
+    market: Mapped[str] = mapped_column(String(10), nullable=False)
+    symbol: Mapped[str] = mapped_column(String(20), nullable=False)
+    remark: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -11,13 +11,17 @@ from app.core.money import quantize_money
 from app.modules.market.provider import (
     MARKET_CURRENCY,
     FakeQuoteProvider,
+    HybridQuoteProvider,
     Quote,
     TencentQuoteProvider,
+    YahooQuoteProvider,
     quote_key,
 )
 
 _PROVIDERS: dict[str, type] = {
+    "hybrid": HybridQuoteProvider,
     "tencent": TencentQuoteProvider,
+    "yahoo": YahooQuoteProvider,
     "fake": FakeQuoteProvider,
 }
 
@@ -115,6 +119,10 @@ def quote_response(quote: Quote) -> dict[str, Any]:
         "price": str(quote.price.normalize()),
         "currency": quote.currency,
         "quoted_at": quote.quoted_at,
+        "session": quote.session,
+        "regular_price": (
+            str(quote.regular_price.normalize()) if quote.regular_price is not None else None
+        ),
     }
 
 

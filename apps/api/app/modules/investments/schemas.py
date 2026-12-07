@@ -161,6 +161,17 @@ class HoldingUpdate(BaseModel):
     remark: Annotated[str | None, Field(max_length=500)] = None
 
 
+class HoldingRemarkUpdate(BaseModel):
+    remark: Annotated[str | None, Field(max_length=2000)] = None
+
+
+class HoldingRemarkRead(BaseModel):
+    investment_id: UUID
+    market: str
+    symbol: str
+    remark: str | None
+
+
 class HoldingRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -211,6 +222,8 @@ class QuoteRead(BaseModel):
     price: Decimal
     currency: str
     quoted_at: datetime
+    session: str = "regular"
+    regular_price: Decimal | None = None
 
 
 class RefreshValueItem(BaseModel):

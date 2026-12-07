@@ -12,6 +12,7 @@ from app.modules.households.models import Household
 from app.modules.imports.models import ImportBatch, ImportRow
 from app.modules.investments.models import (
     Holding,
+    HoldingNote,
     Investment,
     InvestmentTag,
     InvestmentTagLink,
@@ -32,6 +33,7 @@ __all__ = [
     "Currency",
     "ExchangeRate",
     "Holding",
+    "HoldingNote",
     "Household",
     "ImportBatch",
     "ImportRow",

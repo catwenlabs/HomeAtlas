@@ -16,14 +16,14 @@ from uuid import NAMESPACE_OID, UUID, uuid5
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import InvestmentStatus
-from app.core.exceptions import AppError
+from app.core.enums import InvestmentStatus, Market
+from app.core.exceptions import AppError, NotFoundError
 from app.core.money import quantize_money
 from app.modules.audit.service import write_audit
 from app.modules.investments import flows
 from app.modules.investments import service as investment_service
 from app.modules.investments import trades as trade_service
-from app.modules.investments.models import Investment
+from app.modules.investments.models import HoldingNote, Investment, Trade
 from app.modules.market import service as market_service
 from app.modules.market.provider import quote_key
 
@@ -33,12 +33,121 @@ def _position_id(investment_id: UUID, market: str, symbol: str) -> UUID:
     return uuid5(NAMESPACE_OID, f"holding:{investment_id}:{market}:{symbol}")
 
 
+async def _notes_map(
+    session: AsyncSession, investment_ids: list[UUID]
+) -> dict[tuple[UUID, str, str], str]:
+    if not investment_ids:
+        return {}
+    rows = (
+        await session.scalars(
+            select(HoldingNote).where(HoldingNote.investment_id.in_(investment_ids))
+        )
+    ).all()
+    return {
+        (row.investment_id, str(row.market).strip(), str(row.symbol).strip()): row.remark
+        for row in rows
+    }
+
+
+async def list_notes_for_investment(
+    session: AsyncSession, investment_id: UUID
+) -> dict[tuple[str, str], str]:
+    notes = await _notes_map(session, [investment_id])
+    return {(market, symbol): remark for (_, market, symbol), remark in notes.items()}
+
+
+async def set_holding_remark(
+    session: AsyncSession,
+    household: Any,
+    investment_id: UUID,
+    market: Market,
+    symbol: str,
+    remark: str | None,
+) -> dict[str, Any]:
+    """Upsert or clear a per-position user note for a traded symbol."""
+    investment = await investment_service.get_investment(session, household.id, investment_id)
+    if investment.investment_type not in trade_service.HOLDING_TYPES:
+        raise AppError(
+            "Holdings are only supported on stock or fund investments",
+            status_code=422,
+            error_code="HOLDING_NOT_SUPPORTED",
+        )
+
+    norm_market = market.value
+    norm_symbol = symbol.strip().upper()
+    if not norm_symbol:
+        raise AppError("Symbol cannot be empty", status_code=422, error_code="INVALID_SYMBOL")
+
+    has_trade = await session.scalar(
+        select(Trade.id)
+        .where(
+            Trade.investment_id == investment.id,
+            Trade.market == norm_market,
+            Trade.symbol == norm_symbol,
+        )
+        .limit(1)
+    )
+    if has_trade is None:
+        raise NotFoundError(
+            f"Holding {norm_market}:{norm_symbol} not found",
+            error_code="HOLDING_NOT_FOUND",
+        )
+
+    cleaned = remark.strip() if remark is not None else None
+    if cleaned == "":
+        cleaned = None
+
+    existing = await session.scalar(
+        select(HoldingNote).where(
+            HoldingNote.investment_id == investment.id,
+            HoldingNote.market == norm_market,
+            HoldingNote.symbol == norm_symbol,
+        )
+    )
+    before_remark = existing.remark if existing is not None else None
+
+    if cleaned is None:
+        if existing is not None:
+            await session.delete(existing)
+    elif existing is not None:
+        existing.remark = cleaned
+    else:
+        session.add(
+            HoldingNote(
+                household_id=household.id,
+                investment_id=investment.id,
+                market=norm_market,
+                symbol=norm_symbol,
+                remark=cleaned,
+            )
+        )
+
+    await session.flush()
+    write_audit(
+        session,
+        household_id=household.id,
+        action="investment.holding.remark",
+        entity_type="holding_note",
+        entity_id=_position_id(investment.id, norm_market, norm_symbol),
+        before={"market": norm_market, "symbol": norm_symbol, "remark": before_remark},
+        after={"market": norm_market, "symbol": norm_symbol, "remark": cleaned},
+    )
+    await session.commit()
+    return {
+        "investment_id": investment.id,
+        "market": norm_market,
+        "symbol": norm_symbol,
+        "remark": cleaned,
+    }
+
+
 async def list_holdings(
     session: AsyncSession, household: Any, investment_id: UUID
 ) -> list[dict[str, Any]]:
     """Open positions derived from trades (closed positions are omitted)."""
     investment = await investment_service.get_investment(session, household.id, investment_id)
     positions = await trade_service.positions(session, investment)
+    notes = await list_notes_for_investment(session, investment.id)
     now = datetime.now(UTC)
     items = []
     for p in positions:
@@ -53,7 +162,7 @@ async def list_holdings(
                 "quantity": p["quantity"],
                 "cost_price": p["cost_price"],
                 "cost_subtotal": p["cost_subtotal"],
-                "remark": p["remark"],
+                "remark": notes.get((p["market"], p["symbol"])),
                 "created_at": now,
                 "updated_at": now,
             }
@@ -84,7 +193,9 @@ async def list_household_holdings(session: AsyncSession, household: Any) -> dict
             )
         ).all()
     )
-    positions_by_inv = await trade_service.batch_positions(session, [inv.id for inv in investments])
+    investment_ids = [inv.id for inv in investments]
+    positions_by_inv = await trade_service.batch_positions(session, investment_ids)
+    notes = await _notes_map(session, investment_ids)
     now = datetime.now(UTC)
     items: list[dict[str, Any]] = []
     cost_by_currency: dict[str, Decimal] = defaultdict(Decimal)
@@ -108,7 +219,7 @@ async def list_household_holdings(session: AsyncSession, household: Any) -> dict
                     "quantity": p["quantity"],
                     "cost_price": p["cost_price"],
                     "cost_subtotal": p["cost_subtotal"],
-                    "remark": p["remark"],
+                    "remark": notes.get((inv.id, p["market"], p["symbol"])),
                     "created_at": now,
                     "updated_at": now,
                 }

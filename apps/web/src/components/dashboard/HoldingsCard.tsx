@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw, StickyNote } from "lucide-react";
 import { useState } from "react";
 
 import { investmentsApi, marketApi } from "../../api/endpoints";
@@ -17,6 +17,7 @@ import {
   signedPercent,
 } from "../../lib/utils";
 import { Badge, Card, CardHeader, ErrorBanner, Spinner } from "../ui";
+import { HoldingRemarkModal, type HoldingRemarkTarget } from "../assets/HoldingRemarkModal";
 
 const DEFAULT_VISIBLE_ROWS = 8;
 
@@ -47,6 +48,7 @@ export function HoldingsCard({
 }) {
   const queryClient = useQueryClient();
   const [showAll, setShowAll] = useState(false);
+  const [remarkTarget, setRemarkTarget] = useState<HoldingRemarkTarget | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
@@ -369,13 +371,49 @@ export function HoldingsCard({
                       </Badge>
                     ) : null}
                   </div>
-                  <Link
-                    to="/assets"
-                    search={{ tab: "investments", investment: holding.investment_id }}
-                    className="mt-0.5 inline-block text-xs text-ink/45 transition hover:text-primary-700"
-                  >
-                    {holding.investment_name} · 成本 {money(cost, holding.currency)}
-                  </Link>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
+                    <Link
+                      to="/assets"
+                      search={{ tab: "investments", investment: holding.investment_id }}
+                      className="text-ink/45 transition hover:text-primary-700"
+                    >
+                      {holding.investment_name} · 成本 {money(cost, holding.currency)}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRemarkTarget({
+                          investmentId: holding.investment_id,
+                          market: holding.market,
+                          symbol: holding.symbol,
+                          name: quote?.name,
+                          remark: holding.remark,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-ink/40 transition hover:text-amber-700"
+                    >
+                      <StickyNote className="h-3 w-3" />
+                      {holding.remark ? "编辑备注" : "备注"}
+                    </button>
+                  </div>
+                  {holding.remark ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRemarkTarget({
+                          investmentId: holding.investment_id,
+                          market: holding.market,
+                          symbol: holding.symbol,
+                          name: quote?.name,
+                          remark: holding.remark,
+                        })
+                      }
+                      className="mt-1.5 flex max-w-md items-start gap-1.5 rounded-lg border border-amber-200/70 bg-amber-50/60 px-2.5 py-1.5 text-left text-xs text-amber-950/85 transition hover:bg-amber-50"
+                    >
+                      <StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
+                      <span className="whitespace-pre-wrap leading-relaxed">{holding.remark}</span>
+                    </button>
+                  ) : null}
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-ink/80">
                   {formatQuantity(holding.quantity)}
@@ -385,9 +423,40 @@ export function HoldingsCard({
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-ink">
                   {quote ? (
-                    <span title={`更新于 ${new Date(quote.quoted_at).toLocaleTimeString("zh-CN")}`}>
-                      {amount(quote.price)}
-                    </span>
+                    <div
+                      className="inline-flex flex-col items-end"
+                      title={[
+                        quote.session === "pre"
+                          ? "盘前价"
+                          : quote.session === "post"
+                            ? "盘后价"
+                            : "盘中价",
+                        quote.session && quote.session !== "regular" && quote.regular_price
+                          ? `盘中 ${amount(quote.regular_price)}`
+                          : null,
+                        `更新于 ${new Date(quote.quoted_at).toLocaleTimeString("zh-CN")}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {quote.session === "pre" ? (
+                          <span className="rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[10px] font-medium leading-none text-sky-700">
+                            盘前
+                          </span>
+                        ) : quote.session === "post" ? (
+                          <span className="rounded border border-indigo-200 bg-indigo-50 px-1 py-0.5 text-[10px] font-medium leading-none text-indigo-700">
+                            盘后
+                          </span>
+                        ) : null}
+                        <span>{amount(quote.price)}</span>
+                      </span>
+                      {quote.session && quote.session !== "regular" && quote.regular_price ? (
+                        <span className="mt-0.5 text-[11px] text-ink/45">
+                          盘中 {amount(quote.regular_price)}
+                        </span>
+                      ) : null}
+                    </div>
                   ) : (
                     <span className="text-ink/30">—</span>
                   )}
@@ -439,6 +508,7 @@ export function HoldingsCard({
           </button>
         </div>
       ) : null}
+      <HoldingRemarkModal target={remarkTarget} onClose={() => setRemarkTarget(null)} />
     </Card>
   );
 }

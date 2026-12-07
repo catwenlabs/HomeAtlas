@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db
+from app.core.enums import Market
 from app.core.pagination import PaginationDep, page_payload
 from app.core.responses import success_response
 from app.modules.households.dependencies import CurrentHousehold
@@ -15,6 +16,8 @@ from app.modules.investments import holdings, service, tags, trades
 from app.modules.investments.models import Investment
 from app.modules.investments.schemas import (
     HoldingRead,
+    HoldingRemarkRead,
+    HoldingRemarkUpdate,
     HouseholdHoldingRead,
     InvestmentCreate,
     InvestmentFund,
@@ -300,6 +303,7 @@ async def list_positions(
     """All symbols ever traded, incl. closed ones (quantity=0 + realized PnL)."""
     investment = await service.get_investment(session, household.id, investment_id)
     positions = await trades.positions(session, investment)
+    notes = await holdings.list_notes_for_investment(session, investment.id)
     return success_response(
         {
             "items": [
@@ -309,6 +313,7 @@ async def list_positions(
                     "cost_price": str(p["cost_price"]),
                     "cost_subtotal": str(p["cost_subtotal"]),
                     "realized_pnl": str(p["realized_pnl"]),
+                    "remark": notes.get((p["market"], p["symbol"])),
                 }
                 for p in positions
             ]
@@ -347,6 +352,21 @@ async def list_holdings(
             "holdings_cost": str(holdings.total_cost(rows)),
         }
     )
+
+
+@router.put("/investments/{investment_id}/holdings/{market}/{symbol}/remark")
+async def set_holding_remark(
+    session: SessionDep,
+    household: CurrentHousehold,
+    investment_id: uuid.UUID,
+    market: Market,
+    symbol: str,
+    payload: HoldingRemarkUpdate,
+) -> dict[str, Any]:
+    result = await holdings.set_holding_remark(
+        session, household, investment_id, market, symbol, payload.remark
+    )
+    return success_response(HoldingRemarkRead.model_validate(result).model_dump(mode="json"))
 
 
 @router.post("/investments/{investment_id}/refresh-value")

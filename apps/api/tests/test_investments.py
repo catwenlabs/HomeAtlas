@@ -1121,3 +1121,100 @@ async def test_household_holdings_aggregation(
     assert after_data["stock_investment_count"] == 2
     assert {item["symbol"] for item in after_data["items"]} == {"600519", "00700"}
     assert "USD" not in after_data["cost_by_currency"]
+
+
+async def test_holding_remark_lifecycle(db_client: AsyncClient, household_headers: dict[str, str]):
+    cn_stock = await _investment(
+        db_client, household_headers, name="A股账户", investment_type="stock", currency="CNY"
+    )
+    fixed = await _investment(
+        db_client, household_headers, name="定期理财", investment_type="fixed", currency="CNY"
+    )
+
+    # Non-stock/fund investment cannot hold position remarks.
+    unsupported = await db_client.put(
+        f"/api/v1/investments/{fixed['id']}/holdings/SH/600519/remark",
+        headers=household_headers,
+        json={"remark": "测试"},
+    )
+    assert unsupported.status_code == 422
+    assert unsupported.json()["error_code"] == "HOLDING_NOT_SUPPORTED"
+
+    # Untraded symbol returns 404.
+    missing = await db_client.put(
+        f"/api/v1/investments/{cn_stock['id']}/holdings/SH/600519/remark",
+        headers=household_headers,
+        json={"remark": "跌到 1400 加仓 100 股"},
+    )
+    assert missing.status_code == 404
+    assert missing.json()["error_code"] == "HOLDING_NOT_FOUND"
+
+    # Buy a position first.
+    trade_res = await db_client.post(
+        f"/api/v1/investments/{cn_stock['id']}/trades",
+        headers=household_headers,
+        json={
+            "side": "buy",
+            "market": "SH",
+            "symbol": "600519",
+            "quantity": "100",
+            "price": "1500",
+        },
+    )
+    assert trade_res.status_code == 201, trade_res.text
+
+    plan = "跌到 1400 加仓 100 股\n跌到 1250 再加仓 200 股"
+    saved = await db_client.put(
+        f"/api/v1/investments/{cn_stock['id']}/holdings/SH/600519/remark",
+        headers=household_headers,
+        json={"remark": f"  {plan}  "},
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["data"] == {
+        "investment_id": cn_stock["id"],
+        "market": "SH",
+        "symbol": "600519",
+        "remark": plan,
+    }
+
+    # Reflected across holdings, positions, and household holdings endpoints.
+    inv_holdings = await db_client.get(
+        f"/api/v1/investments/{cn_stock['id']}/holdings", headers=household_headers
+    )
+    assert inv_holdings.status_code == 200
+    assert inv_holdings.json()["data"]["items"][0]["remark"] == plan
+
+    inv_positions = await db_client.get(
+        f"/api/v1/investments/{cn_stock['id']}/positions", headers=household_headers
+    )
+    assert inv_positions.status_code == 200
+    assert inv_positions.json()["data"]["items"][0]["remark"] == plan
+
+    all_holdings = await db_client.get("/api/v1/holdings", headers=household_headers)
+    assert all_holdings.status_code == 200
+    assert all_holdings.json()["data"]["items"][0]["remark"] == plan
+
+    # Update existing remark.
+    updated_plan = "目标价 1800 减仓一半"
+    updated = await db_client.put(
+        f"/api/v1/investments/{cn_stock['id']}/holdings/SH/600519/remark",
+        headers=household_headers,
+        json={"remark": updated_plan},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["data"]["remark"] == updated_plan
+
+    # Whitespace-only clears the remark.
+    cleared = await db_client.put(
+        f"/api/v1/investments/{cn_stock['id']}/holdings/SH/600519/remark",
+        headers=household_headers,
+        json={"remark": "   "},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["data"]["remark"] is None
+
+    after_clear = await db_client.get(
+        f"/api/v1/investments/{cn_stock['id']}/holdings", headers=household_headers
+    )
+    assert after_clear.status_code == 200
+    assert after_clear.json()["data"]["items"][0]["remark"] is None
