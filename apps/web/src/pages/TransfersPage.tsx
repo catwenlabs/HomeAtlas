@@ -226,7 +226,103 @@ export function TransfersPage() {
           </div>
         ) : list.data && list.data.items.length ? (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile transfer cards */}
+            <div className="divide-y divide-ink/8 md:hidden">
+              {list.data.items.map((transfer) => (
+                <div key={transfer.id} className="px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1 text-sm font-medium text-ink">
+                        <span className="truncate">
+                          {accountNames.names.get(transfer.from_account_id) ?? "账户"}
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink/35" />
+                        <span className="truncate">
+                          {accountNames.names.get(transfer.to_account_id) ?? "账户"}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink/50">
+                        <span>{formatDate(transfer.transfer_date)}</span>
+                        {Number(transfer.fee) > 0 ? (
+                          <span>· 手续费 {money(transfer.fee, transfer.fee_currency)}</span>
+                        ) : null}
+                        {transfer.status !== "confirmed" ? (
+                          <Badge
+                            tone={transfer.status === "draft" ? "amber" : "slate"}
+                            className="px-2 py-0 text-[11px]"
+                          >
+                            {transfer.status === "draft" ? "草稿" : "已冲销"}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      {transfer.description ? (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-ink/45">
+                          {transfer.description}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="text-sm font-semibold text-ink">
+                        {money(transfer.from_amount, transfer.from_currency)}
+                      </p>
+                      {transfer.from_currency !== transfer.to_currency ? (
+                        <p className="text-xs text-ink/45">
+                          → {money(transfer.to_amount, transfer.to_currency)}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center justify-end gap-1">
+                    {transfer.status === "draft" ? (
+                      <Button
+                        variant="ghost"
+                        className="min-h-0 h-8 px-2 text-xs"
+                        onClick={() => openEditWithId(transfer)}
+                      >
+                        编辑
+                      </Button>
+                    ) : null}
+                    {transfer.journal_entry_id ? (
+                      <Button
+                        variant="ghost"
+                        className="min-h-0 h-8 px-2 text-xs"
+                        onClick={() => setEntryId(transfer.journal_entry_id ?? null)}
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        凭证
+                      </Button>
+                    ) : null}
+                    {transfer.status === "confirmed" && !transfer.reverses_transfer_id ? (
+                      <Button
+                        variant="ghost"
+                        className="min-h-0 h-8 px-2 text-xs"
+                        onClick={() => {
+                          if (window.confirm("确认冲销这笔转账？")) reverse.mutate(transfer.id);
+                        }}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        冲销
+                      </Button>
+                    ) : null}
+                    {transfer.status === "draft" ? (
+                      <Button
+                        variant="ghost"
+                        className="min-h-0 h-8 px-2 text-xs text-red-600"
+                        onClick={() => {
+                          if (window.confirm("确认删除这笔转账？")) remove.mutate(transfer.id);
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        删除
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop transfer table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-ink/8 text-xs uppercase tracking-wide text-ink/40">

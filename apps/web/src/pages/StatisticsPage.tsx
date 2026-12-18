@@ -234,7 +234,35 @@ function BalancesTable() {
   }
 
   return (
-    <div className="overflow-x-auto">
+    <>
+      <div className="divide-y divide-ink/8 md:hidden">
+        {balances.data.accounts.map((account) => (
+          <div key={account.account_id} className="px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-ink">{account.name}</p>
+                <p className="text-xs text-ink/45">
+                  {account.account_type} · {account.is_active ? "启用" : "停用"}
+                </p>
+              </div>
+              <div className="shrink-0 text-right text-xs tabular-nums">
+                {account.balances.length ? (
+                  <ul className="space-y-0.5">
+                    {account.balances.map((line) => (
+                      <li key={line.currency} className="font-medium text-ink/85">
+                        {money(line.book_balance, line.currency)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-ink/35">—</span>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[560px] text-left text-sm">
         <thead>
           <tr className="border-b border-ink/8 text-xs uppercase tracking-wide text-ink/40">
@@ -270,6 +298,7 @@ function BalancesTable() {
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }

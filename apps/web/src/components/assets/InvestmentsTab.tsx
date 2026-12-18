@@ -314,52 +314,56 @@ function InvestmentRow({
 
           {investment.status === "active" ? (
             <>
-              <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                <span className="text-slate-500">
-                  本金{" "}
-                  <span className="font-medium text-slate-900">
+              <div className="mb-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-1 sm:bg-transparent sm:p-0 sm:text-sm">
+                <div className="flex flex-col sm:block">
+                  <span className="text-slate-500">本金 </span>
+                  <span className="mt-0.5 font-medium tabular-nums text-slate-900 sm:mt-0">
                     {money(investment.principal, investment.currency)}
                   </span>
-                </span>
-                <span className="text-slate-500">
-                  当前市值{" "}
-                  <span className="font-medium text-slate-900">
+                </div>
+                <div className="flex flex-col sm:block">
+                  <span className="text-slate-500">当前市值 </span>
+                  <span className="mt-0.5 font-medium tabular-nums text-slate-900 sm:mt-0">
                     {money(investment.current_value, investment.currency)}
                   </span>
-                </span>
-                <span className="text-slate-500">
-                  浮动盈亏{" "}
-                  <span className={cn("font-semibold", pnlClass(pnl))}>
-                    {signedAmount(pnl)}
-                  </span>{" "}
-                  <span className={cn("font-medium", pnlClass(pnl))}>
-                    {pnlRate === null ? "" : `(${signedPercent(pnlRate)})`}
+                </div>
+                <div className="flex flex-col sm:block">
+                  <span className="text-slate-500">浮动盈亏 </span>
+                  <span className="mt-0.5 tabular-nums sm:mt-0">
+                    <span className={cn("font-semibold", pnlClass(pnl))}>
+                      {signedAmount(pnl)}
+                    </span>{" "}
+                    <span className={cn("block font-medium sm:inline", pnlClass(pnl))}>
+                      {pnlRate === null ? "" : `(${signedPercent(pnlRate)})`}
+                    </span>
                   </span>
-                </span>
+                </div>
               </div>
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="text-xs font-medium text-slate-600">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
+                <label className="col-span-2 text-xs font-medium text-slate-600 sm:col-span-1">
                   当前估值
-                  <input
-                    className="mt-1 block w-36 rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    inputMode="decimal"
-                    defaultValue={decimalInput(investment.current_value)}
-                    onChange={(event) => setValueDraft(event.target.value)}
-                  />
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      className="block h-10 w-full rounded-xl border border-slate-200 px-3 text-base sm:w-36 sm:text-sm"
+                      inputMode="decimal"
+                      defaultValue={decimalInput(investment.current_value)}
+                      onChange={(event) => setValueDraft(event.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
+                      disabled={setValue.isPending || !valueDraft}
+                      onClick={() => valueDraft && setValue.mutate(valueDraft)}
+                    >
+                      <Pencil className="mr-1 inline h-3.5 w-3.5" />
+                      保存估值
+                    </button>
+                  </div>
                 </label>
-                <button
-                  type="button"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
-                  disabled={setValue.isPending || !valueDraft}
-                  onClick={() => valueDraft && setValue.mutate(valueDraft)}
-                >
-                  <Pencil className="mr-1 inline h-3.5 w-3.5" />
-                  保存估值
-                </button>
                 {investment.investment_type === "stock" || investment.investment_type === "fund" ? (
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700 transition hover:bg-primary-100 disabled:opacity-50"
+                    className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-sm font-medium text-primary-700 transition hover:bg-primary-100 disabled:opacity-50 sm:col-span-1"
                     disabled={refresh.isPending}
                     onClick={() => {
                       setActionError(null);
@@ -372,7 +376,7 @@ function InvestmentRow({
                 ) : null}
                 <button
                   type="button"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
                   onClick={() => setFundOpen(true)}
                 >
                   <CircleDollarSign className="mr-1 inline h-3.5 w-3.5" />
@@ -380,7 +384,7 @@ function InvestmentRow({
                 </button>
                 <button
                   type="button"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100"
                   onClick={() => setRedeemOpen(true)}
                 >
                   <BadgeDollarSign className="mr-1 inline h-3.5 w-3.5" />
@@ -388,14 +392,14 @@ function InvestmentRow({
                 </button>
                 <button
                   type="button"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
                   onClick={onEdit}
                 >
                   编辑
                 </button>
                 <button
                   type="button"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-red-600 transition hover:border-red-200"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-red-600 transition hover:border-red-200"
                   onClick={onDelete}
                 >
                   <Trash2 className="mr-1 inline h-3.5 w-3.5" />
@@ -446,7 +450,105 @@ function InvestmentRow({
               <p className="text-sm font-semibold text-slate-900">
                 持股明细 · 持仓成本 {money(holdings.data?.holdings_cost, investment.currency)}
               </p>
-              <div className="mt-2 overflow-x-auto">
+              {/* Mobile holding cards */}
+              <div className="mt-2.5 space-y-2.5 md:hidden">
+                {(holdings.data?.items ?? []).map((holding) => {
+                  const quote = quoteBySymbol.get(`${holding.market}:${holding.symbol}`);
+                  const marketValue = quote
+                    ? Number(holding.quantity) * Number(quote.price)
+                    : null;
+                  const cost = Number(holding.quantity) * Number(holding.cost_price);
+                  const holdingPnl = marketValue === null ? null : marketValue - cost;
+                  const openRemarkEditor = () =>
+                    setRemarkTarget({
+                      investmentId: investment.id,
+                      market: holding.market,
+                      symbol: holding.symbol,
+                      name: quote?.name,
+                      remark: holding.remark,
+                    });
+                  return (
+                    <div
+                      key={holding.id}
+                      className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-sm font-semibold text-slate-900">
+                              {holding.symbol}
+                            </span>
+                            <Badge className="px-1.5 py-0 text-[10px]">{holding.market}</Badge>
+                            {quote?.session === "pre" ? (
+                              <span className="rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[10px] font-medium leading-none text-sky-700">
+                                盘前
+                              </span>
+                            ) : quote?.session === "post" ? (
+                              <span className="rounded border border-indigo-200 bg-indigo-50 px-1 py-0.5 text-[10px] font-medium leading-none text-indigo-700">
+                                盘后
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {formatQuantity(holding.quantity)} 股 · 成本 {amount(holding.cost_price)}
+                            {quote ? ` · 现价 ${amount(quote.price)}` : ""}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right tabular-nums">
+                          <p className="text-sm font-semibold text-slate-900">
+                            {marketValue === null ? "—" : amount(marketValue)}
+                          </p>
+                          <p
+                            className={cn(
+                              "text-xs font-medium",
+                              holdingPnl === null ? "text-slate-400" : pnlClass(holdingPnl),
+                            )}
+                          >
+                            {holdingPnl === null
+                              ? "—"
+                              : `${signedAmount(holdingPnl)} (${signedPercent(pnlPercent(marketValue as number, cost))})`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-400">
+                          持仓成本 {amount(cost)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={openRemarkEditor}
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition",
+                            holding.remark
+                              ? "border-amber-200 bg-amber-50 text-amber-800"
+                              : "border-slate-200 bg-white text-slate-500",
+                          )}
+                        >
+                          <StickyNote className="h-3 w-3" />
+                          {holding.remark ? "编辑备注" : "添加备注"}
+                        </button>
+                      </div>
+
+                      {holding.remark ? (
+                        <button
+                          type="button"
+                          onClick={openRemarkEditor}
+                          className="mt-2 flex w-full items-start gap-1.5 rounded-lg border border-amber-200/70 bg-amber-50/70 px-2.5 py-2 text-left text-xs text-amber-950/85"
+                        >
+                          <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                          <span className="min-w-0 break-words whitespace-pre-wrap leading-relaxed">
+                            {holding.remark}
+                          </span>
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop holding table */}
+              <div className="mt-2 hidden overflow-x-auto md:block">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
@@ -641,7 +743,7 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
   return (
     <div className="mt-3">
       <form
-        className="flex flex-wrap items-end gap-2"
+        className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           setError(null);
@@ -670,7 +772,7 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
           方向
           <select
             name="side"
-            className="mt-1 block rounded-xl border border-slate-200 px-2.5 py-2 text-sm"
+            className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-2.5 text-base sm:w-auto sm:text-sm"
             defaultValue="buy"
           >
             <option value="buy">买入</option>
@@ -681,7 +783,7 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
           市场
           <select
             name="market"
-            className="mt-1 block rounded-xl border border-slate-200 px-2.5 py-2 text-sm"
+            className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-2.5 text-base sm:w-auto sm:text-sm"
             defaultValue="SH"
           >
             <option value="SH">沪 SH</option>
@@ -697,7 +799,7 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
             required
             maxLength={20}
             placeholder="600519"
-            className="mt-1 block w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-3 text-base sm:w-28 sm:text-sm"
           />
         </label>
         <label className="text-xs font-medium text-slate-600">
@@ -707,7 +809,7 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
             required
             inputMode="decimal"
             placeholder="100"
-            className="mt-1 block w-24 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-3 text-base sm:w-24 sm:text-sm"
           />
         </label>
         <label className="text-xs font-medium text-slate-600">
@@ -717,7 +819,7 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
             required
             inputMode="decimal"
             placeholder="1700"
-            className="mt-1 block w-28 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-3 text-base sm:w-28 sm:text-sm"
           />
         </label>
         <label className="text-xs font-medium text-slate-600">
@@ -726,31 +828,31 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
             name="fee"
             inputMode="decimal"
             placeholder="0"
-            className="mt-1 block w-20 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-3 text-base sm:w-20 sm:text-sm"
           />
         </label>
-        <label className="text-xs font-medium text-slate-600">
+        <label className="col-span-2 text-xs font-medium text-slate-600 sm:col-span-1">
           日期
           <input
             name="trade_date"
             type="date"
-            className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="mt-1 block h-10 w-full rounded-xl border border-slate-200 px-3 text-base sm:w-auto sm:text-sm"
           />
         </label>
         <button
           type="submit"
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 transition hover:border-slate-300"
+          className="h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:border-slate-300"
         >
           记录成交
         </button>
         <button
           type="button"
-          className="text-xs text-slate-400 transition hover:text-slate-600"
+          className="h-10 rounded-xl px-2 text-xs text-slate-500 transition hover:text-slate-700"
           onClick={() => setShowHistory((v) => !v)}
         >
           {showHistory ? "收起成交记录" : "成交记录"}
         </button>
-        {error ? <span className="text-xs text-red-600">{error}</span> : null}
+        {error ? <span className="col-span-2 text-xs text-red-600">{error}</span> : null}
       </form>
       {showHistory ? (
         tradesList.isLoading ? (

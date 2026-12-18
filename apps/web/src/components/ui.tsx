@@ -28,7 +28,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed",
+        "inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition active:scale-[0.98] disabled:cursor-not-allowed sm:min-h-0",
         buttonStyles[variant],
         className,
       )}
@@ -41,7 +41,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        "h-11 w-full rounded-xl border border-ink/15 bg-white px-3.5 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 disabled:bg-ink/5",
+        "h-11 w-full rounded-xl border border-ink/15 bg-white px-3.5 text-base text-ink outline-none transition placeholder:text-ink/35 focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 disabled:bg-ink/5 sm:text-sm",
         className,
       )}
       {...props}
@@ -53,7 +53,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
   return (
     <select
       className={cn(
-        "h-11 w-full appearance-none rounded-xl border border-ink/15 bg-white px-3.5 text-sm text-ink outline-none transition focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10",
+        "h-11 w-full appearance-none rounded-xl border border-ink/15 bg-white px-3.5 text-base text-ink outline-none transition focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 sm:text-sm",
         className,
       )}
       {...props}
@@ -67,7 +67,7 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return (
     <textarea
       className={cn(
-        "min-h-24 w-full rounded-xl border border-ink/15 bg-white px-3.5 py-3 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10",
+        "min-h-24 w-full rounded-xl border border-ink/15 bg-white px-3.5 py-3 text-base text-ink outline-none transition placeholder:text-ink/35 focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 sm:text-sm",
         className,
       )}
       {...props}
@@ -106,7 +106,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-ink/10 bg-white/90 shadow-card backdrop-blur",
+        "min-w-0 overflow-hidden rounded-2xl border border-ink/10 bg-white/90 shadow-card backdrop-blur",
         className,
       )}
       {...props}
@@ -124,8 +124,8 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/8 px-5 py-4">
-      <div>
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/8 px-4 py-3.5 sm:px-5 sm:py-4">
+      <div className="min-w-0">
         <h2 className="text-sm font-semibold text-ink">{title}</h2>
         {description ? <p className="mt-0.5 text-xs text-ink/50">{description}</p> : null}
       </div>
@@ -178,17 +178,17 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
       <div>
         {eyebrow ? (
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary-700">
+          <p className="mb-1 hidden text-xs font-semibold uppercase tracking-[0.2em] text-primary-700 sm:block">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-ink/55">{description}</p> : null}
+        <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">{title}</h1>
+        {description ? <p className="mt-1 text-xs text-ink/55 sm:text-sm">{description}</p> : null}
       </div>
-      {action}
+      {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
     </div>
   );
 }
@@ -241,8 +241,15 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 p-0 backdrop-blur-sm sm:items-center sm:p-6">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-ink/10 bg-white p-5 shadow-2xl sm:rounded-3xl">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/35 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        className="pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-ink/10 bg-white px-5 pt-3 pb-5 shadow-2xl sm:rounded-3xl sm:p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/15 sm:hidden" />
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold text-ink">{title}</h2>
           <Button variant="ghost" className="h-9 px-3" onClick={onClose}>

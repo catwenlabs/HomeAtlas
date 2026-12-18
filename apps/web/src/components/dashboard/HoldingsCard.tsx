@@ -270,7 +270,7 @@ export function HoldingsCard({
         <p className="px-5 pt-3 text-xs text-primary-700">{syncNotice}</p>
       ) : null}
 
-      <div className="border-b border-ink/8 bg-canvas/40 px-5 py-3.5">
+      <div className="border-b border-ink/8 bg-canvas/40 px-4 py-3.5 sm:px-5">
         {summaryCurrency && totalCost !== null ? (
           <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
             <div>
@@ -343,7 +343,102 @@ export function HoldingsCard({
         )}
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile holdings card list */}
+      <div className="divide-y divide-ink/8 md:hidden">
+        {visibleRows.map(({ holding, quote, cost, marketValue, pnl, pnlRate }) => (
+          <div key={holding.id} className="px-4 py-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold text-ink">
+                    {quote?.name || holding.symbol}
+                  </span>
+                  <span className="font-mono text-xs text-ink/50">{holding.symbol}</span>
+                  <Badge className="px-1.5 py-0 text-[10px]">{holding.market}</Badge>
+                  {quote?.session === "pre" ? (
+                    <span className="rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[10px] font-medium leading-none text-sky-700">
+                      盘前
+                    </span>
+                  ) : quote?.session === "post" ? (
+                    <span className="rounded border border-indigo-200 bg-indigo-50 px-1 py-0.5 text-[10px] font-medium leading-none text-indigo-700">
+                      盘后
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-xs text-ink/55 tabular-nums">
+                  {formatQuantity(holding.quantity)} 股 · 成本 {amount(holding.cost_price)}
+                  {quote ? ` → 现价 ${amount(quote.price)}` : ""}
+                </p>
+              </div>
+              <div className="shrink-0 text-right tabular-nums">
+                <p className="text-sm font-semibold text-ink">
+                  {marketValue === null ? "—" : `${amount(marketValue)} ${holding.currency}`}
+                </p>
+                <p
+                  className={cn(
+                    "text-xs font-medium",
+                    pnl === null ? "text-ink/30" : pnlClass(pnl),
+                  )}
+                >
+                  {pnl === null
+                    ? "—"
+                    : `${signedAmount(pnl)}${pnlRate === null ? "" : ` (${signedPercent(pnlRate)})`}`}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+              <Link
+                to="/assets"
+                search={{ tab: "investments", investment: holding.investment_id }}
+                className="truncate text-ink/45 transition hover:text-primary-700"
+              >
+                {holding.investment_name} · 成本 {money(cost, holding.currency)}
+              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  setRemarkTarget({
+                    investmentId: holding.investment_id,
+                    market: holding.market,
+                    symbol: holding.symbol,
+                    name: quote?.name,
+                    remark: holding.remark,
+                  })
+                }
+                className="inline-flex shrink-0 items-center gap-1 text-ink/45 transition hover:text-amber-700"
+              >
+                <StickyNote className="h-3 w-3" />
+                {holding.remark ? "编辑备注" : "备注"}
+              </button>
+            </div>
+
+            {holding.remark ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setRemarkTarget({
+                    investmentId: holding.investment_id,
+                    market: holding.market,
+                    symbol: holding.symbol,
+                    name: quote?.name,
+                    remark: holding.remark,
+                  })
+                }
+                className="mt-2 flex w-full items-start gap-1.5 rounded-lg border border-amber-200/70 bg-amber-50/60 px-2.5 py-1.5 text-left text-xs text-amber-950/85"
+              >
+                <StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
+                <span className="min-w-0 break-words whitespace-pre-wrap leading-relaxed">
+                  {holding.remark}
+                </span>
+              </button>
+            ) : null}
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop holdings table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-ink/8 text-left text-xs text-ink/45">

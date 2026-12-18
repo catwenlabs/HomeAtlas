@@ -370,7 +370,133 @@ export function TransactionsPage() {
           </div>
         ) : list.data && list.data.items.length ? (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile transaction cards */}
+            <div className="divide-y divide-ink/8 md:hidden">
+              {list.data.items.map((transaction) => {
+                const categoryName = transaction.category_id
+                  ? (categories.data ?? []).find((item) => item.id === transaction.category_id)
+                      ?.name ?? "分类"
+                  : "未分类";
+                return (
+                  <div key={transaction.id} className="px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            tone={
+                              transaction.transaction_type === "income"
+                                ? "green"
+                                : transaction.transaction_type === "expense"
+                                  ? "red"
+                                  : "blue"
+                            }
+                            className="px-2 py-0 text-[11px]"
+                          >
+                            {transaction.transaction_type === "income"
+                              ? "收入"
+                              : transaction.transaction_type === "expense"
+                                ? "支出"
+                                : "期初"}
+                          </Badge>
+                          <span className="truncate text-sm font-medium text-ink">
+                            {categoryName}
+                          </span>
+                          {transaction.status !== "confirmed" ? (
+                            <Badge
+                              tone={transaction.status === "draft" ? "amber" : "slate"}
+                              className="px-2 py-0 text-[11px]"
+                            >
+                              {transaction.status === "draft" ? "草稿" : "已冲销"}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 truncate text-xs text-ink/55">
+                          {accountNames.names.get(transaction.account_id) ?? "账户"} ·{" "}
+                          {formatDate(transaction.transaction_date)}
+                        </p>
+                        {transaction.description ? (
+                          <p className="mt-0.5 line-clamp-2 text-xs text-ink/50">
+                            {transaction.description}
+                          </p>
+                        ) : null}
+                      </div>
+                      <p
+                        className={`shrink-0 text-right text-sm font-semibold tabular-nums ${
+                          transaction.transaction_type === "income"
+                            ? "text-primary-700"
+                            : transaction.transaction_type === "expense"
+                              ? "text-red-600"
+                              : "text-blue-700"
+                        }`}
+                      >
+                        {transaction.transaction_type === "income"
+                          ? "+"
+                          : transaction.transaction_type === "expense"
+                            ? "−"
+                            : ""}
+                        {money(transaction.amount, transaction.currency)}
+                      </p>
+                    </div>
+                    <div className="mt-2 flex items-center justify-end gap-1">
+                      {transaction.journal_entry_id ? (
+                        <Button
+                          variant="ghost"
+                          className="min-h-0 h-8 px-2 text-xs"
+                          title="查看会计凭证"
+                          onClick={() => setEntryId(transaction.journal_entry_id ?? null)}
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          凭证
+                        </Button>
+                      ) : null}
+                      {transaction.status === "draft" || canEditMetadata(transaction) ? (
+                        <Button
+                          variant="ghost"
+                          className="min-h-0 h-8 px-2 text-xs"
+                          onClick={() => openEdit(transaction)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          编辑
+                        </Button>
+                      ) : null}
+                      {transaction.status === "confirmed" &&
+                      transaction.transaction_type !== "opening_balance" &&
+                      !transaction.transfer_id ? (
+                        <Button
+                          variant="ghost"
+                          className="min-h-0 h-8 px-2 text-xs"
+                          onClick={() => {
+                            if (window.confirm("确认冲销这笔记录？将生成一条反向记录。")) {
+                              reverse.mutate(transaction.id);
+                            }
+                          }}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          冲销
+                        </Button>
+                      ) : null}
+                      {transaction.status === "draft" ? (
+                        <Button
+                          variant="ghost"
+                          className="min-h-0 h-8 px-2 text-xs text-red-600"
+                          onClick={() => {
+                            if (window.confirm("确认删除这笔记录？")) {
+                              remove.mutate(transaction.id);
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          删除
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop transaction table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-ink/8 text-xs uppercase tracking-wide text-ink/40">

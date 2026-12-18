@@ -142,7 +142,7 @@ export function AssetsOverview({ base }: { base: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <StatCard
           label="净资产"
           value={money(data.net_worth, base)}

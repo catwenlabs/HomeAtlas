@@ -71,7 +71,7 @@ export function DashboardPage() {
       ) : overview.isLoading ? (
         <Spinner />
       ) : overview.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           <MetricCard
             label="本月收入"
             value={money(overview.data.income, base)}
@@ -108,7 +108,7 @@ export function DashboardPage() {
       <HoldingsCard base={base} fxRates={assetsSummary.data?.fx_rates_used} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
+        <Card className="min-w-0 lg:col-span-3">
           <CardHeader
             title="最近记录"
             description="按交易时间倒序"
@@ -145,7 +145,7 @@ export function DashboardPage() {
           )}
         </Card>
 
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <AccountDistributionCard
             data={balances.data}
             isLoading={balances.isLoading}
@@ -182,14 +182,16 @@ function MetricCard({
   tone: string;
 }) {
   return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between">
-        <div>
+    <Card className="p-3.5 sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
           <p className="text-xs font-medium text-ink/45">{label}</p>
-          <p className="mt-2 text-lg font-semibold tracking-tight text-ink">{value}</p>
-          <p className="mt-1 text-xs text-ink/40">{hint}</p>
+          <p className="mt-1.5 truncate text-base font-semibold tracking-tight tabular-nums text-ink sm:mt-2 sm:text-lg">
+            {value}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] text-ink/40 sm:mt-1 sm:text-xs">{hint}</p>
         </div>
-        <span className={`grid h-9 w-9 place-items-center rounded-xl ${tone}`}>
+        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl sm:h-9 sm:w-9 ${tone}`}>
           <Icon className="h-4 w-4" />
         </span>
       </div>
@@ -296,10 +298,10 @@ function NetWorthStrip({
           {maturedCount > 0 ? ` · ${maturedCount} 笔已到期未赎回` : ""}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
         <button
           type="button"
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 transition hover:border-slate-300 disabled:opacity-50"
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-center text-xs font-medium text-slate-700 transition hover:border-slate-300 disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm"
           disabled={recordSnapshot.isPending}
           onClick={() => recordSnapshot.mutate()}
         >
@@ -307,7 +309,7 @@ function NetWorthStrip({
         </button>
         <Link
           to="/assets"
-          className="rounded-xl bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-primary-700"
+          className="rounded-xl bg-primary-600 px-3 py-2.5 text-center text-xs font-medium text-white shadow-sm transition hover:bg-primary-700 sm:px-3.5 sm:py-2 sm:text-sm"
         >
           查看资产负债 →
         </Link>

@@ -266,7 +266,67 @@ function LoanRepaymentsPanel({
       ) : (repayments.data?.items.length ?? 0) === 0 ? (
         <p className="text-slate-500">暂无还款记录；点击右上角「还款」可按本金与利息拆分记账。</p>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+          <div className="space-y-2 md:hidden">
+            {repayments.data?.items.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl border border-slate-200/80 bg-white p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium text-slate-800">
+                        {formatDate(item.payment_date)}
+                      </span>
+                      <Badge tone={item.status === "posted" ? "green" : "slate"}>
+                        {item.status === "posted" ? "已记账" : "已冲正"}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                      本金 {money(item.principal_amount, item.currency)} · 利息{" "}
+                      <span className="text-red-600">
+                        {money(item.interest_amount, item.currency)}
+                      </span>
+                    </p>
+                    {item.description ? (
+                      <p className="mt-0.5 text-[11px] text-slate-400">{item.description}</p>
+                    ) : null}
+                  </div>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">
+                    {money(item.total_amount, item.currency)}
+                  </p>
+                </div>
+                <div className="mt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-slate-600"
+                    onClick={() => onInspectEntry(item.journal_entry_id)}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    凭证
+                  </button>
+                  {item.status === "posted" && loan.status === "active" ? (
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-red-600"
+                      onClick={() => {
+                        if (
+                          window.confirm("确认冲正这笔还款？将自动恢复贷款剩余本金与付款账户余额。")
+                        ) {
+                          reverse.mutate(item.id);
+                        }
+                      }}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      冲正
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[520px] text-left">
             <thead>
               <tr className="border-b border-slate-200/80 text-slate-500">
@@ -332,6 +392,7 @@ function LoanRepaymentsPanel({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );
