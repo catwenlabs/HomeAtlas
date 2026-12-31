@@ -341,7 +341,7 @@ export function TransactionsPage() {
               className={`rounded-full border px-3 py-1 transition ${
                 (filters.status ?? "") === status
                   ? "border-primary-300 bg-primary-50 text-primary-800"
-                  : "border-ink/10 bg-white text-ink/50"
+                  : "border-ink/10 bg-base-100 text-ink/50"
               }`}
             >
               {status === "" ? "全部" : status === "draft" ? "草稿" : status === "confirmed" ? "已确认" : "已冲销"}

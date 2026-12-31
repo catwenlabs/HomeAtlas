@@ -3,7 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4f6f3" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="HomeAtlas" />
@@ -11,6 +10,26 @@
     <link rel="apple-touch-icon" href="/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>HomeAtlas · 家庭账本</title>
+    <script>
+      (function () {
+        var themes = [
+          "light","dark","cupcake","bumblebee","emerald","corporate","synthwave","retro",
+          "cyberpunk","valentine","halloween","garden","forest","aqua","lofi","pastel",
+          "fantasy","wireframe","black","luxury","dracula","cmyk","autumn","business",
+          "acid","lemonade","night","coffee","winter","dim","nord","sunset",
+          "caramellatte","abyss","silk"
+        ];
+        try {
+          var saved = localStorage.getItem("homeatlas-theme");
+          var theme = saved && themes.indexOf(saved) !== -1
+            ? saved
+            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

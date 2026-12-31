@@ -108,7 +108,7 @@ export function InvestmentsTab({ initialExpandedId }: { initialExpandedId?: stri
               "rounded-full border px-3.5 py-1.5 text-sm transition",
               status === value
                 ? "border-primary-500 bg-primary-50 text-primary-700"
-                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300",
+                : "border-base-content/15 bg-base-100 text-base-content/70 hover:border-base-content/30",
             )}
           >
             {label}
@@ -351,7 +351,7 @@ function InvestmentRow({
                     />
                     <button
                       type="button"
-                      className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
+                      className="btn btn-outline btn-sm h-10 shrink-0 rounded-xl border-base-content/15 bg-base-100 px-3 text-sm font-normal text-base-content/80 hover:border-base-content/30 hover:bg-base-200"
                       disabled={setValue.isPending || !valueDraft}
                       onClick={() => valueDraft && setValue.mutate(valueDraft)}
                     >
@@ -376,7 +376,7 @@ function InvestmentRow({
                 ) : null}
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
+                  className="btn btn-outline btn-sm h-10 rounded-xl border-base-content/15 bg-base-100 px-3 text-sm font-normal text-base-content/80 hover:border-base-content/30 hover:bg-base-200"
                   onClick={() => setFundOpen(true)}
                 >
                   <CircleDollarSign className="mr-1 inline h-3.5 w-3.5" />
@@ -392,14 +392,14 @@ function InvestmentRow({
                 </button>
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition hover:border-slate-300"
+                  className="btn btn-outline btn-sm h-10 rounded-xl border-base-content/15 bg-base-100 px-3 text-sm font-normal text-base-content/80 hover:border-base-content/30 hover:bg-base-200"
                   onClick={onEdit}
                 >
                   编辑
                 </button>
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-red-600 transition hover:border-red-200"
+                  className="btn btn-outline btn-sm h-10 rounded-xl border-base-content/15 bg-base-100 px-3 text-sm font-normal text-error hover:border-error/40 hover:bg-error/10"
                   onClick={onDelete}
                 >
                   <Trash2 className="mr-1 inline h-3.5 w-3.5" />
@@ -522,7 +522,7 @@ function InvestmentRow({
                             "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition",
                             holding.remark
                               ? "border-amber-200 bg-amber-50 text-amber-800"
-                              : "border-slate-200 bg-white text-slate-500",
+                              : "border-base-content/15 bg-base-100 text-base-content/60",
                           )}
                         >
                           <StickyNote className="h-3 w-3" />
@@ -667,7 +667,7 @@ function InvestmentRow({
                                   "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition",
                                   holding.remark
                                     ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                                    : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700",
+                                    : "border-base-content/15 bg-base-100 text-base-content/60 hover:border-base-content/30 hover:text-base-content",
                                 )}
                               >
                                 <StickyNote className="h-3 w-3" />
@@ -841,7 +841,7 @@ function TradeForm({ investmentId, onSaved }: { investmentId: string; onSaved: (
         </label>
         <button
           type="submit"
-          className="h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:border-slate-300"
+          className="btn btn-outline btn-sm h-10 rounded-xl border-base-content/15 bg-base-100 px-3.5 text-sm font-medium text-base-content/80 hover:border-base-content/30 hover:bg-base-200"
         >
           记录成交
         </button>

@@ -197,10 +197,7 @@ function NotFound() {
       <Card className="max-w-md p-6 text-center">
         <h1 className="text-lg font-semibold text-ink">页面不存在</h1>
         <p className="mt-2 text-sm text-ink/55">你访问的地址没有对应的页面。</p>
-        <Link
-          to="/"
-          className="mt-4 inline-flex rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-medium text-white"
-        >
+        <Link to="/" className="btn btn-primary mt-4 rounded-xl">
           返回总览
         </Link>
       </Card>

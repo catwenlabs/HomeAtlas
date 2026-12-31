@@ -31,7 +31,7 @@ export function AssetsPage() {
         description="净资产、投资持股、贷款负债与汇率 —— 每日快照留住你的财富曲线。"
       />
 
-      <div className="mb-4 flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
+      <div className="mb-4 flex flex-wrap gap-1 rounded-2xl border border-base-content/10 bg-base-100 p-1 shadow-sm">
         {TABS.map((item) => (
           <button
             key={item.value}
@@ -45,8 +45,8 @@ export function AssetsPage() {
             className={cn(
               "flex-1 rounded-xl px-4 py-2 text-sm font-medium transition",
               tab === item.value
-                ? "bg-primary-600 text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-50",
+                ? "bg-primary text-primary-content shadow-sm"
+                : "text-base-content/65 hover:bg-base-200 hover:text-base-content",
             )}
           >
             {item.label}

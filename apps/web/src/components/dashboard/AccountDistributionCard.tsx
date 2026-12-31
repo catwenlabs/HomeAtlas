@@ -89,7 +89,7 @@ export function AccountDistributionCard({
               className={cn(
                 "rounded-lg px-2.5 py-1 font-medium transition",
                 mode === "currency"
-                  ? "bg-white text-ink shadow-sm"
+                  ? "bg-base-100 text-ink shadow-sm"
                   : "text-ink/55 hover:text-ink",
               )}
             >
@@ -101,7 +101,7 @@ export function AccountDistributionCard({
               className={cn(
                 "rounded-lg px-2.5 py-1 font-medium transition",
                 mode === "account"
-                  ? "bg-white text-ink shadow-sm"
+                  ? "bg-base-100 text-ink shadow-sm"
                   : "text-ink/55 hover:text-ink",
               )}
             >

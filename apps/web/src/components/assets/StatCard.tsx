@@ -13,19 +13,22 @@ interface StatCardProps {
 
 export function StatCard({ label, value, hint, hintTone, icon: Icon, tone }: StatCardProps) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="card rounded-2xl border border-base-content/10 bg-base-100 p-4 shadow-sm">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-slate-500">{label}</p>
+        <p className="text-xs font-medium text-base-content/60">{label}</p>
         {Icon ? (
           <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", tone)}>
             <Icon className="h-4 w-4" />
           </span>
         ) : null}
       </div>
-      <p className="mt-2 truncate text-xl font-semibold tracking-tight text-slate-900" title={value}>
+      <p
+        className="mt-2 truncate text-xl font-semibold tracking-tight text-base-content"
+        title={value}
+      >
         {value}
       </p>
-      {hint ? <p className={cn("mt-1 text-xs", hintTone ?? "text-slate-500")}>{hint}</p> : null}
+      {hint ? <p className={cn("mt-1 text-xs", hintTone ?? "text-base-content/55")}>{hint}</p> : null}
     </div>
   );
 }

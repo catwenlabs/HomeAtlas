@@ -578,7 +578,7 @@ function ImportDetail({
           {rows.data && rows.data.items.length ? (
             <div className="max-h-[420px] overflow-auto">
               <table className="w-full min-w-[640px] text-left text-xs">
-                <thead className="sticky top-0 bg-white">
+                <thead className="sticky top-0 bg-base-100">
                   <tr className="border-b border-ink/8 uppercase tracking-wide text-ink/40">
                     <th className="px-4 py-2.5 font-medium">行</th>
                     <th className="px-3 py-2.5 font-medium">日期</th>

@@ -261,7 +261,7 @@ export function InvestmentFormModal({ open, onClose, investment }: InvestmentFor
                   className={`rounded-full border px-3 py-1 text-xs transition ${
                     fundingMode === value
                       ? "border-primary-500 bg-primary-50 text-primary-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                      : "border-base-content/15 bg-base-100 text-base-content/70 hover:border-base-content/30"
                   }`}
                 >
                   {label}
@@ -326,7 +326,7 @@ export function InvestmentFormModal({ open, onClose, investment }: InvestmentFor
                 className={`rounded-full border px-3 py-1 text-xs transition ${
                   selectedTags.includes(tag.id)
                     ? "border-primary-500 bg-primary-50 text-primary-700"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    : "border-base-content/15 bg-base-100 text-base-content/70 hover:border-base-content/30"
                 }`}
               >
                 {tag.name}

@@ -244,7 +244,7 @@ function QuickLink({ to, label }: { to: string; label: string }) {
   return (
     <Link
       to={to}
-      className="rounded-xl border border-ink/10 bg-white px-3 py-2.5 text-center text-xs font-medium text-ink/65 transition hover:border-primary-300 hover:text-primary-700"
+      className="rounded-xl border border-ink/10 bg-base-100 px-3 py-2.5 text-center text-xs font-medium text-ink/65 transition hover:border-primary-300 hover:text-primary-700"
     >
       {label}
     </Link>
@@ -301,7 +301,7 @@ function NetWorthStrip({
       <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
         <button
           type="button"
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-center text-xs font-medium text-slate-700 transition hover:border-slate-300 disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm"
+          className="btn btn-outline h-auto min-h-0 rounded-xl border-base-content/15 bg-base-100 px-3 py-2.5 text-center text-xs font-medium text-base-content/80 hover:border-base-content/30 hover:bg-base-200 disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-sm"
           disabled={recordSnapshot.isPending}
           onClick={() => recordSnapshot.mutate()}
         >

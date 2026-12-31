@@ -4,6 +4,7 @@ import { LogIn } from "lucide-react";
 import { useState } from "react";
 
 import { authApi } from "../api/endpoints";
+import { ThemePicker } from "../components/ThemePicker";
 import { Button, Card, ErrorBanner, Field, Input } from "../components/ui";
 import { errorMessage } from "../lib/utils";
 import { useAuth } from "../store/auth";
@@ -23,10 +24,13 @@ export function LoginPage() {
   });
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-12">
+    <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="absolute top-4 right-4">
+        <ThemePicker align="right" />
+      </div>
       <div className="w-full max-w-sm">
         <div className="mb-7 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary-600 text-sm font-semibold text-white">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary text-sm font-semibold text-primary-content">
             HA
           </span>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">HomeAtlas</h1>

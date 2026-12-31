@@ -1,12 +1,89 @@
-@import "@catwenlabs/ui/tokens.css";
-@import "@catwenlabs/ui/components.css";
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: all;
+}
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@theme inline {
+  --color-ink: var(--color-base-content);
+  --color-canvas: var(--color-base-200);
+  --color-background: var(--color-base-200);
+  --color-foreground: var(--color-base-content);
+  --color-card: var(--color-base-100);
+  --color-popover: var(--color-base-100);
+  --color-muted: var(--color-base-200);
+  --color-border: color-mix(in oklch, var(--color-base-content) 12%, transparent);
+  --color-input: color-mix(in oklch, var(--color-base-content) 20%, transparent);
 
+  /* Dynamic primary/brand scale derived from active daisyUI theme */
+  --color-primary-50: color-mix(in oklch, var(--color-primary) 10%, var(--color-base-100));
+  --color-primary-100: color-mix(in oklch, var(--color-primary) 18%, var(--color-base-100));
+  --color-primary-200: color-mix(in oklch, var(--color-primary) 30%, var(--color-base-100));
+  --color-primary-300: color-mix(in oklch, var(--color-primary) 48%, var(--color-base-100));
+  --color-primary-400: color-mix(in oklch, var(--color-primary) 72%, var(--color-base-100));
+  --color-primary-500: var(--color-primary);
+  --color-primary-600: var(--color-primary);
+  --color-primary-700: color-mix(in oklch, var(--color-primary) 88%, var(--color-base-content));
+  --color-primary-800: color-mix(in oklch, var(--color-primary) 76%, var(--color-base-content));
+  --color-primary-900: color-mix(in oklch, var(--color-primary) 64%, var(--color-base-content));
+  --color-primary-950: color-mix(in oklch, var(--color-primary) 50%, var(--color-base-content));
+
+  --color-brand-50: var(--color-primary-50);
+  --color-brand-100: var(--color-primary-100);
+  --color-brand-200: var(--color-primary-200);
+  --color-brand-300: var(--color-primary-300);
+  --color-brand-400: var(--color-primary-400);
+  --color-brand-500: var(--color-primary-500);
+  --color-brand-600: var(--color-primary-600);
+  --color-brand-700: var(--color-primary-700);
+  --color-brand-800: var(--color-primary-800);
+  --color-brand-900: var(--color-primary-900);
+  --color-brand-950: var(--color-primary-950);
+
+  --shadow-card: 0 2px 12px -2px color-mix(in oklch, var(--color-base-content) 8%, transparent),
+    0 1px 3px -1px color-mix(in oklch, var(--color-base-content) 5%, transparent);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    Roboto, "Helvetica Neue", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC",
+    "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Bridge legacy semantic tokens onto daisyUI v5 variables */
 :root {
-  color-scheme: light;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+
+  --surface-canvas: var(--color-base-200);
+  --surface-card: var(--color-base-100);
+  --surface-popover: var(--color-base-100);
+  --surface-subtle: var(--color-base-200);
+  --surface-rail: var(--color-base-200);
+  --surface-panel: var(--color-base-200);
+  --surface-accent: color-mix(in oklch, var(--color-primary) 12%, var(--color-base-100));
+  --surface-code: var(--color-base-300);
+
+  --ink-primary: var(--color-base-content);
+  --ink-body: color-mix(in oklch, var(--color-base-content) 82%, transparent);
+  --ink-secondary: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+  --ink-tertiary: color-mix(in oklch, var(--color-base-content) 42%, transparent);
+  --ink-sidebar: color-mix(in oklch, var(--color-base-content) 72%, transparent);
+  --ink-code: var(--color-primary);
+
+  --brand-primary: var(--color-primary);
+  --brand-hover: color-mix(in oklch, var(--color-primary) 88%, var(--color-base-content));
+  --brand-foreground: var(--color-primary-content);
+  --accent-ink: var(--color-primary);
+
+  --status-success: var(--color-success);
+  --status-success-bg: color-mix(in oklch, var(--color-success) 14%, var(--color-base-100));
+  --status-warning: var(--color-warning);
+  --status-warning-bg: color-mix(in oklch, var(--color-warning) 14%, var(--color-base-100));
+  --status-danger: var(--color-error);
+  --status-danger-bg: color-mix(in oklch, var(--color-error) 14%, var(--color-base-100));
+
+  --border-subtle: color-mix(in oklch, var(--color-base-content) 12%, transparent);
+  --border-input: color-mix(in oklch, var(--color-base-content) 20%, transparent);
+  --shadow-card: 0 2px 12px -2px color-mix(in oklch, var(--color-base-content) 8%, transparent),
+    0 1px 3px -1px color-mix(in oklch, var(--color-base-content) 5%, transparent);
 }
 
 html,
@@ -16,16 +93,30 @@ body,
 }
 
 body {
-  @apply bg-canvas text-ink font-sans antialiased;
-  background-image: radial-gradient(circle at 12% -10%, rgba(52, 104, 252, 0.08), transparent 38%),
-    radial-gradient(circle at 88% 0%, rgba(32, 75, 241, 0.06), transparent 32%);
+  background-color: var(--color-base-200);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-image:
+    radial-gradient(
+      circle at 12% -10%,
+      color-mix(in oklch, var(--color-primary) 10%, transparent),
+      transparent 38%
+    ),
+    radial-gradient(
+      circle at 88% 0%,
+      color-mix(in oklch, var(--color-secondary) 8%, transparent),
+      transparent 32%
+    );
   background-attachment: fixed;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
 
 ::selection {
-  @apply bg-primary-200 text-primary-900;
+  background-color: color-mix(in oklch, var(--color-primary) 28%, transparent);
+  color: var(--color-base-content);
 }
 
 button,

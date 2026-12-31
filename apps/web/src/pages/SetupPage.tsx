@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { setupApi } from "../api/endpoints";
 import type { SetupCategoryPayload } from "../api/types";
+import { ThemePicker } from "../components/ThemePicker";
 import { Badge, Button, Card, ErrorBanner, Field, Input, Label, Select, Spinner } from "../components/ui";
 import { errorMessage } from "../lib/utils";
 import { useAuth } from "../store/auth";
@@ -160,17 +161,20 @@ export function SetupPage() {
   const selectedCategoryCount = selectedCategories.size + customCategories.length;
 
   return (
-    <div className="mx-auto max-w-3xl py-8">
-      <div className="mb-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary-700">
-          First run · 首次部署
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
-          欢迎使用 HomeAtlas
-        </h1>
-        <p className="mt-2 max-w-xl text-sm text-ink/55">
-          数据库还没有任何账户。下面三步只会在你确认后写入数据；内置币种与分类仅作为预填项，你可以按需增减。
-        </p>
+    <div className="mx-auto max-w-3xl px-4 py-8">
+      <div className="mb-8 flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+            First run · 首次部署
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
+            欢迎使用 HomeAtlas
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-ink/55">
+            数据库还没有任何账户。下面三步只会在你确认后写入数据；内置币种与分类仅作为预填项，你可以按需增减。
+          </p>
+        </div>
+        <ThemePicker align="right" />
       </div>
 
       <ol className="mb-6 flex items-center gap-2 text-xs">
@@ -291,7 +295,7 @@ export function SetupPage() {
                       className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition ${
                         checked
                           ? "border-primary-300 bg-primary-50 text-primary-900"
-                          : "border-ink/10 bg-white text-ink/60 hover:border-ink/25"
+                          : "border-ink/10 bg-base-100 text-ink/60 hover:border-ink/25"
                       }`}
                     >
                       <span>
@@ -350,7 +354,7 @@ export function SetupPage() {
                           className={`rounded-full border px-3 py-1.5 text-xs transition ${
                             checked
                               ? "border-primary-300 bg-primary-50 text-primary-800"
-                              : "border-ink/10 bg-white text-ink/45"
+                              : "border-ink/10 bg-base-100 text-ink/45"
                           }`}
                         >
                           {checked ? "✓ " : ""}

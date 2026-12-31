@@ -140,7 +140,7 @@ export function StatisticsPage() {
                     type="button"
                     onClick={() => setCategoryType(type)}
                     className={`rounded-full px-3 py-1 ${
-                      categoryType === type ? "bg-white text-ink shadow-sm" : "text-ink/45"
+                      categoryType === type ? "bg-base-100 text-ink shadow-sm" : "text-ink/45"
                     }`}
                   >
                     {type === "expense" ? "支出" : "收入"}

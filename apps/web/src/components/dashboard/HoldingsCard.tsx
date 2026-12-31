@@ -245,7 +245,7 @@ export function HoldingsCard({
                 setSyncError(null);
                 syncValues.mutate();
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ink/12 bg-white px-3 py-1.5 text-xs font-medium text-ink/75 transition hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+              className="btn btn-outline btn-xs h-auto rounded-xl border-base-content/15 bg-base-100 px-3 py-1.5 text-xs font-medium text-base-content/75 hover:border-primary hover:bg-base-200 hover:text-primary disabled:opacity-50"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", syncValues.isPending && "animate-spin")} />
               {syncValues.isPending ? "同步中…" : "同步市值"}

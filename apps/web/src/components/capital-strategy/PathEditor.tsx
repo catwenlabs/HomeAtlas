@@ -257,7 +257,7 @@ function NodeFlowCard({
         "w-full cursor-pointer rounded-2xl border p-4 text-left transition",
         selected
           ? "border-primary-500 bg-primary-50/40 ring-2 ring-primary-500/15"
-          : "border-ink/10 bg-white hover:border-ink/25",
+          : "border-ink/10 bg-base-100 hover:border-ink/25",
         !result.enabled && "opacity-55",
         result.status === "ERROR" && !selected && "border-red-300 bg-red-50/30",
       )}

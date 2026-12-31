@@ -623,7 +623,7 @@ export function CapitalStrategyPage() {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition",
                     viewMode === "editor"
-                      ? "bg-white text-primary-800 shadow-sm"
+                      ? "bg-base-100 text-primary-800 shadow-sm"
                       : "text-ink/60 hover:text-ink",
                   )}
                 >
@@ -636,7 +636,7 @@ export function CapitalStrategyPage() {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition",
                     viewMode === "compare"
-                      ? "bg-white text-primary-800 shadow-sm"
+                      ? "bg-base-100 text-primary-800 shadow-sm"
                       : "text-ink/60 hover:text-ink",
                   )}
                 >
@@ -714,7 +714,7 @@ export function CapitalStrategyPage() {
                           "inline-flex cursor-grab items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition active:cursor-grabbing",
                           isActive
                             ? "border-primary-500 bg-primary-600 text-white shadow-sm"
-                            : "border-ink/10 bg-white text-ink/70 hover:border-ink/25 hover:text-ink",
+                            : "border-ink/10 bg-base-100 text-ink/70 hover:border-ink/25 hover:text-ink",
                           !sc.enabled && !isActive && "opacity-55",
                           isDragging && "opacity-45",
                           isDragOver && "ring-2 ring-primary-400 ring-offset-1",

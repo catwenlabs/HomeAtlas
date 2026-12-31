@@ -85,7 +85,7 @@ export function LoansTab() {
             className={`rounded-full border px-3.5 py-1.5 text-sm transition ${
               status === value
                 ? "border-primary-500 bg-primary-50 text-primary-700"
-                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                : "border-base-content/15 bg-base-100 text-base-content/70 hover:border-base-content/30"
             }`}
           >
             {label}
@@ -271,7 +271,7 @@ function LoanRepaymentsPanel({
             {repayments.data?.items.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl border border-slate-200/80 bg-white p-3"
+                className="rounded-xl border border-base-content/10 bg-base-100 p-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -366,7 +366,7 @@ function LoanRepaymentsPanel({
                       <button
                         type="button"
                         title="查看凭证"
-                        className="rounded p-1 text-slate-500 hover:bg-white hover:text-slate-800"
+                        className="rounded p-1 text-base-content/55 hover:bg-base-200 hover:text-base-content"
                         onClick={() => onInspectEntry(item.journal_entry_id)}
                       >
                         <BookOpen className="h-3.5 w-3.5" />
@@ -375,7 +375,7 @@ function LoanRepaymentsPanel({
                         <button
                           type="button"
                           title="冲正还款"
-                          className="rounded p-1 text-slate-500 hover:bg-white hover:text-red-600"
+                          className="rounded p-1 text-base-content/55 hover:bg-base-200 hover:text-error"
                           onClick={() => {
                             if (window.confirm("确认冲正这笔还款？将自动恢复贷款剩余本金与付款账户余额。")) {
                               reverse.mutate(item.id);

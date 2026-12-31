@@ -237,7 +237,7 @@ export function CompareView({
                 "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition",
                 checked
                   ? "border-primary-300 bg-primary-50 font-medium text-primary-800"
-                  : "border-ink/12 bg-white text-ink/50 hover:border-ink/25 hover:text-ink/80",
+                  : "border-ink/12 bg-base-100 text-ink/50 hover:border-ink/25 hover:text-ink/80",
                 col.required && "cursor-default opacity-80",
               )}
               title={col.required ? "「方案」列固定显示" : undefined}
@@ -255,7 +255,7 @@ export function CompareView({
               "ml-1 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition",
               includeChart
                 ? "border-emerald-300 bg-emerald-50 font-medium text-emerald-800"
-                : "border-ink/12 bg-white text-ink/50 hover:border-ink/25 hover:text-ink/80",
+                : "border-ink/12 bg-base-100 text-ink/50 hover:border-ink/25 hover:text-ink/80",
             )}
           >
             {includeChart ? <Check className="h-3 w-3" /> : null}
@@ -533,7 +533,7 @@ export function CompareView({
           onClick={closePreview}
         >
           <div
-            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-2xl"
+            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-ink/10 bg-base-100 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/8 px-5 py-4">
