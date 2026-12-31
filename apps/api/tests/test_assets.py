@@ -265,8 +265,9 @@ async def test_snapshot_trend_and_monthly(
     today = await db_client.post("/api/v1/assets/snapshots", headers=household_headers)
     assert today.status_code == 201, today.text
 
+    date_to = max("2026-12-31", _household_today())
     trend = await db_client.get(
-        "/api/v1/assets/snapshots?date_from=2026-09-01&date_to=2026-12-31",
+        f"/api/v1/assets/snapshots?date_from=2026-09-01&date_to={date_to}",
         headers=household_headers,
     )
     assert trend.status_code == 200
