@@ -138,7 +138,7 @@ export function AppShell() {
       {/* Main pane: fixed top bar + internally scrollable content + mobile bottom tab bar */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Desktop fixed top bar */}
-        <header className="hidden h-14 shrink-0 items-center justify-between border-b border-base-content/10 bg-base-100/80 px-8 backdrop-blur lg:flex">
+        <header className="relative z-30 hidden h-14 shrink-0 items-center justify-between border-b border-base-content/10 bg-base-100/80 px-8 backdrop-blur lg:flex">
           <div className="flex items-center gap-2.5 text-sm font-semibold text-base-content">
             <CurrentIcon className="h-4 w-4 text-primary" />
             <span>{currentNav.label}</span>
@@ -153,7 +153,7 @@ export function AppShell() {
         </header>
 
         {/* Mobile compact top bar */}
-        <header className="pt-safe shrink-0 border-b border-base-content/10 bg-base-100/90 backdrop-blur lg:hidden">
+        <header className="pt-safe relative z-30 shrink-0 border-b border-base-content/10 bg-base-100/90 backdrop-blur lg:hidden">
           <div className="flex h-13 items-center justify-between gap-2 px-4 py-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <Link
