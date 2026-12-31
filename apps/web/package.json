@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@catwenlabs/ui": "https://github.com/catwenlabs/ui/releases/download/v0.1.0/catwenlabs-ui-0.1.0.tgz",
     "@hookform/resolvers": "^3.9.1",
     "@tanstack/react-query": "^5.62.7",
     "@tanstack/react-router": "^1.95.1",
