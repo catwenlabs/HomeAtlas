@@ -84,7 +84,7 @@ export function AppShell() {
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden lg:flex-row">
       {/* Fixed left sidebar with internal nav scrolling (desktop) */}
-      <aside className="hidden h-full w-52 shrink-0 flex-col border-r border-base-content/10 bg-base-100/85 backdrop-blur lg:flex">
+      <aside className="hidden h-full w-48 shrink-0 flex-col border-r border-base-content/10 bg-base-100/85 backdrop-blur lg:flex">
         <div className="flex h-14 shrink-0 items-center border-b border-base-content/10 px-4">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary text-xs font-semibold text-primary-content">
@@ -99,13 +99,13 @@ export function AppShell() {
           </Link>
         </div>
 
-        <nav className="menu flex flex-1 flex-nowrap gap-1 overflow-y-auto px-2.5 py-3">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2.5 py-3">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               activeOptions={{ exact: item.to === "/" }}
-              className="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-base-content/65 transition hover:bg-base-200 hover:text-base-content"
+              className="flex w-full shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-base-content/65 transition hover:bg-base-200 hover:text-base-content"
               activeProps={{ className: "bg-primary/15 text-primary font-medium" }}
             >
               <item.icon className="h-4 w-4 shrink-0" />
@@ -138,17 +138,19 @@ export function AppShell() {
       {/* Main pane: fixed top bar + internally scrollable content + mobile bottom tab bar */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Desktop fixed top bar */}
-        <header className="relative z-30 hidden h-14 shrink-0 items-center justify-between border-b border-base-content/10 bg-base-100/80 px-8 backdrop-blur lg:flex">
-          <div className="flex items-center gap-2.5 text-sm font-semibold text-base-content">
-            <CurrentIcon className="h-4 w-4 text-primary" />
-            <span>{currentNav.label}</span>
-          </div>
-          <div className="flex items-center gap-3 text-xs text-base-content/60">
-            <ThemePicker align="right" />
-            <span className="text-base-content/20">|</span>
-            <span>{household?.name ?? "家庭"}</span>
-            <span className="text-base-content/25">·</span>
-            <span>{user?.display_name ?? user?.username}</span>
+        <header className="relative z-30 hidden h-14 shrink-0 border-b border-base-content/10 bg-base-100/80 backdrop-blur lg:flex">
+          <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between px-6 lg:px-8">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-base-content">
+              <CurrentIcon className="h-4 w-4 text-primary" />
+              <span>{currentNav.label}</span>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-base-content/60">
+              <ThemePicker align="right" />
+              <span className="text-base-content/20">|</span>
+              <span>{household?.name ?? "家庭"}</span>
+              <span className="text-base-content/25">·</span>
+              <span>{user?.display_name ?? user?.username}</span>
+            </div>
           </div>
         </header>
 
@@ -187,7 +189,7 @@ export function AppShell() {
         </header>
 
         <main className="flex-1 overflow-x-hidden overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1440px] px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+          <div className="mx-auto w-full max-w-[1600px] px-3.5 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
             <Outlet />
           </div>
         </main>
