@@ -84,8 +84,8 @@ export function AppShell() {
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden lg:flex-row">
       {/* Fixed left sidebar with internal nav scrolling (desktop) */}
-      <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-base-content/10 bg-base-100/85 backdrop-blur lg:flex">
-        <div className="flex h-14 shrink-0 items-center border-b border-base-content/10 px-5">
+      <aside className="hidden h-full w-52 shrink-0 flex-col border-r border-base-content/10 bg-base-100/85 backdrop-blur lg:flex">
+        <div className="flex h-14 shrink-0 items-center border-b border-base-content/10 px-4">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary text-xs font-semibold text-primary-content">
               HA
@@ -99,13 +99,13 @@ export function AppShell() {
           </Link>
         </div>
 
-        <nav className="menu flex flex-1 flex-nowrap gap-1 overflow-y-auto px-3 py-4">
+        <nav className="menu flex flex-1 flex-nowrap gap-1 overflow-y-auto px-2.5 py-3">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               activeOptions={{ exact: item.to === "/" }}
-              className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-base-content/65 transition hover:bg-base-200 hover:text-base-content"
+              className="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-base-content/65 transition hover:bg-base-200 hover:text-base-content"
               activeProps={{ className: "bg-primary/15 text-primary font-medium" }}
             >
               <item.icon className="h-4 w-4 shrink-0" />
@@ -114,17 +114,17 @@ export function AppShell() {
           ))}
         </nav>
 
-        <div className="shrink-0 border-t border-base-content/10 p-3">
-          <div className="rounded-2xl border border-base-content/10 bg-base-200/70 p-3">
+        <div className="shrink-0 border-t border-base-content/10 p-2.5">
+          <div className="rounded-2xl border border-base-content/10 bg-base-200/70 p-2.5">
             <p className="truncate text-sm font-medium text-base-content">
               {household?.name ?? "家庭"}
             </p>
-            <p className="mt-0.5 text-xs text-base-content/55">
+            <p className="mt-0.5 truncate text-xs text-base-content/55">
               {user?.display_name ?? user?.username} · {user?.role === "owner" ? "管理员" : "成员"}
             </p>
             <Button
               variant="ghost"
-              className="btn-sm mt-2 h-9 w-full justify-start px-2 text-xs"
+              className="btn-sm mt-2 h-8 w-full justify-start px-2 text-xs"
               onClick={handleLogout}
               disabled={loggingOut}
             >
@@ -187,7 +187,7 @@ export function AppShell() {
         </header>
 
         <main className="flex-1 overflow-x-hidden overflow-y-auto">
-          <div className="mx-auto w-full max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+          <div className="mx-auto w-full max-w-[1440px] px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
             <Outlet />
           </div>
         </main>
